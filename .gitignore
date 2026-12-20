@@ -1,0 +1,11 @@
+node_modules/
+dist/
+build/
+.aws-sam/
+.env
+.env.local
+.env.*.local
+*.log
+.DS_Store
+coverage/
+backend/.local-data.json

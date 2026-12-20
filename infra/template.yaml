@@ -1,0 +1,284 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: >
+  Aplicativo pessoal de organização (tarefas, metas, calendário, lembretes e relatório semanal).
+  Uso exclusivo de um único usuário com Cognito (AllowAdminCreateUserOnly), API Gateway JWT,
+  DynamoDB On-Demand, EventBridge e Amazon SES.
+
+Parameters:
+  AllowedEmail:
+    Type: String
+    Default: rafalau2202@gmail.com
+    Description: E-mail exclusivo autorizado a acessar o aplicativo e receber notificações.
+  SesFromEmail:
+    Type: String
+    Default: rafalau2202@gmail.com
+    Description: E-mail remetente verificado no Amazon SES.
+  AppBaseUrl:
+    Type: String
+    Default: http://localhost:5173
+    Description: URL pública do frontend no AWS Amplify (ex. https://main.xxxx.amplifyapp.com).
+
+Globals:
+  Function:
+    Runtime: nodejs20.x
+    Architectures:
+      - arm64
+    Timeout: 20
+    MemorySize: 256
+    Environment:
+      Variables:
+        TABLE_NAME: !Ref OrganizationTable
+        ALLOWED_EMAIL: !Ref AllowedEmail
+        SES_FROM_EMAIL: !Ref SesFromEmail
+        APP_BASE_URL: !Ref AppBaseUrl
+        LOCAL_DEV_MODE: 'false'
+
+Resources:
+  # 1. Amazon Cognito — Conta exclusiva sem cadastro público
+  UserPool:
+    Type: AWS::Cognito::UserPool
+    Properties:
+      UserPoolName: !Sub '${AWS::StackName}-user-pool'
+      AdminCreateUserConfig:
+        AllowAdminCreateUserOnly: true
+      UsernameAttributes:
+        - email
+      AutoVerifiedAttributes:
+        - email
+      Policies:
+        PasswordPolicy:
+          MinimumLength: 10
+          RequireUppercase: true
+          RequireLowercase: true
+          RequireNumbers: true
+          RequireSymbols: true
+          TemporaryPasswordValidityDays: 7
+      AccountRecoverySetting:
+        RecoveryMechanisms:
+          - Name: verified_email
+            Priority: 1
+
+  UserPoolClient:
+    Type: AWS::Cognito::UserPoolClient
+    Properties:
+      ClientName: !Sub '${AWS::StackName}-web-client'
+      UserPoolId: !Ref UserPool
+      GenerateSecret: false
+      PreventUserExistenceErrors: ENABLED
+      ExplicitAuthFlows:
+        - ALLOW_USER_SRP_AUTH
+        - ALLOW_REFRESH_TOKEN_AUTH
+      AccessTokenValidity: 1
+      IdTokenValidity: 1
+      RefreshTokenValidity: 30
+      TokenValidityUnits:
+        AccessToken: hours
+        IdToken: hours
+        RefreshToken: days
+
+  # 2. Amazon DynamoDB — Persistência on-demand de baixo custo
+  OrganizationTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub '${AWS::StackName}-data'
+      BillingMode: PAY_PER_REQUEST
+      PointInTimeRecoverySpecification:
+        PointInTimeRecoveryEnabled: true
+      AttributeDefinitions:
+        - AttributeName: PK
+          AttributeType: S
+        - AttributeName: SK
+          AttributeType: S
+        - AttributeName: GSI1PK
+          AttributeType: S
+        - AttributeName: GSI1SK
+          AttributeType: S
+      KeySchema:
+        - AttributeName: PK
+          KeyType: HASH
+        - AttributeName: SK
+          KeyType: RANGE
+      GlobalSecondaryIndexes:
+        - IndexName: GSI1
+          KeySchema:
+            - AttributeName: GSI1PK
+              KeyType: HASH
+            - AttributeName: GSI1SK
+              KeyType: RANGE
+          Projection:
+            ProjectionType: ALL
+
+  # 3. Amazon API Gateway HTTP API v2 com JWT Authorizer do Cognito
+  HttpApi:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      StageName: prod
+      CorsConfiguration:
+        AllowOrigins:
+          - !Ref AppBaseUrl
+          - http://localhost:5173
+        AllowHeaders:
+          - Authorization
+          - Content-Type
+        AllowMethods:
+          - GET
+          - POST
+          - PUT
+          - PATCH
+          - DELETE
+          - OPTIONS
+      Auth:
+        DefaultAuthorizer: CognitoJwtAuth
+        Authorizers:
+          CognitoJwtAuth:
+            IdentitySource: '$request.header.Authorization'
+            JwtConfiguration:
+              issuer: !Sub 'https://cognito-idp.${AWS::Region}.amazonaws.com/${UserPool}'
+              audience:
+                - !Ref UserPoolClient
+
+  # 4. Lambda da API Principal
+  ApiFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: ../backend/
+      Handler: src/handlers/api.handler
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref OrganizationTable
+        - Statement:
+            - Sid: AllowSesSendEmail
+              Effect: Allow
+              Action:
+                - ses:SendEmail
+                - ses:SendRawEmail
+              Resource: '*'
+      Events:
+        HealthCheck:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /health
+            Method: GET
+            Auth:
+              Authorizer: NONE
+        ProxyGet:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /{proxy+}
+            Method: GET
+        ProxyPost:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /{proxy+}
+            Method: POST
+        ProxyPut:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /{proxy+}
+            Method: PUT
+        ProxyPatch:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /{proxy+}
+            Method: PATCH
+        ProxyDelete:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /{proxy+}
+            Method: DELETE
+    Metadata:
+      BuildMethod: esbuild
+      BuildProperties:
+        Minify: true
+        Target: es2022
+        Sourcemap: false
+        EntryPoints:
+          - src/handlers/api.ts
+
+  # 5. Lambda de Lembretes por E-mail (funciona com navegador fechado)
+  ReminderDispatcherFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: ../backend/
+      Handler: src/handlers/reminderDispatcher.handler
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref OrganizationTable
+        - Statement:
+            - Sid: AllowSesSendEmail
+              Effect: Allow
+              Action:
+                - ses:SendEmail
+                - ses:SendRawEmail
+              Resource: '*'
+      Events:
+        EveryMinuteSchedule:
+          Type: Schedule
+          Properties:
+            Schedule: rate(1 minute)
+            Description: Verifica e envia lembretes pendentes por e-mail
+            Enabled: true
+    Metadata:
+      BuildMethod: esbuild
+      BuildProperties:
+        Minify: true
+        Target: es2022
+        Sourcemap: false
+        EntryPoints:
+          - src/handlers/reminderDispatcher.ts
+
+  # 6. Lambda do Relatório Semanal Automático (respeita dia, hora e fuso configurados)
+  WeeklyReportFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: ../backend/
+      Handler: src/handlers/weeklyReport.handler
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref OrganizationTable
+        - Statement:
+            - Sid: AllowSesSendEmail
+              Effect: Allow
+              Action:
+                - ses:SendEmail
+                - ses:SendRawEmail
+              Resource: '*'
+      Events:
+        Every15MinutesSchedule:
+          Type: Schedule
+          Properties:
+            Schedule: rate(15 minutes)
+            Description: Verifica se chegou o dia/horário configurado para o relatório semanal
+            Enabled: true
+    Metadata:
+      BuildMethod: esbuild
+      BuildProperties:
+        Minify: true
+        Target: es2022
+        Sourcemap: false
+        EntryPoints:
+          - src/handlers/weeklyReport.ts
+
+Outputs:
+  ApiUrl:
+    Description: URL base da API Gateway HTTP API (use em VITE_API_URL no Amplify)
+    Value: !Sub 'https://${HttpApi}.execute-api.${AWS::Region}.amazonaws.com/prod'
+  CognitoUserPoolId:
+    Description: ID do Cognito User Pool (use em VITE_COGNITO_USER_POOL_ID no Amplify)
+    Value: !Ref UserPool
+  CognitoUserPoolClientId:
+    Description: ID do App Client do Cognito (use em VITE_COGNITO_CLIENT_ID no Amplify)
+    Value: !Ref UserPoolClient
+  AwsRegion:
+    Description: Região AWS (use em VITE_AWS_REGION no Amplify)
+    Value: !Ref AWS::Region
+  DynamoTableName:
+    Description: Nome da tabela DynamoDB
+    Value: !Ref OrganizationTable
