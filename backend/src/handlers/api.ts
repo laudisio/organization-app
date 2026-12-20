@@ -44,7 +44,11 @@ export function createApiHandler(deps?: {
 
   return async function handler(event: APIGatewayProxyEventV2): Promise<APIGatewayProxyResultV2> {
     const method = event.requestContext.http.method.toUpperCase();
-    const rawPath = event.rawPath || '/';
+    const stage = event.requestContext.stage;
+    let rawPath = event.rawPath || '/';
+    if (stage && stage !== '$default' && (rawPath === `/${stage}` || rawPath.startsWith(`/${stage}/`))) {
+      rawPath = rawPath.slice(stage.length + 1) || '/';
+    }
 
     const headers: Record<string, string> = {
       'Content-Type': 'application/json; charset=utf-8',
