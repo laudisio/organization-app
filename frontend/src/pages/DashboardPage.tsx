@@ -25,7 +25,7 @@ import { api } from '../services/api';
 export function DashboardPage({
   onNavigate,
 }: {
-  onNavigate: (section: NavSection) => void;
+  onNavigate: (section: NavSection, options?: { tasksView?: 'pending' | 'completed' }) => void;
 }) {
   const { data, timezone, runMutation } = useAppData();
   const todayStr = getTodayDateStr(timezone);
@@ -100,28 +100,47 @@ export function DashboardPage({
 
       {/* Counters */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <div className="card p-4">
+        <button
+          type="button"
+          onClick={() => onNavigate('tarefas', { tasksView: 'completed' })}
+          className="card cursor-pointer p-4 text-left transition hover:border-emerald-400 hover:shadow-md active:scale-[0.98] dark:hover:border-emerald-600"
+        >
           <span className="text-xs font-medium text-slate-500 dark:text-slate-400">Concluídas</span>
           <p className="mt-1 text-2xl font-bold text-emerald-600 dark:text-emerald-400">
             {completedCount}
           </p>
-        </div>
-        <div className="card p-4">
+        </button>
+
+        <button
+          type="button"
+          onClick={() => onNavigate('tarefas', { tasksView: 'pending' })}
+          className="card cursor-pointer p-4 text-left transition hover:border-blue-400 hover:shadow-md active:scale-[0.98] dark:hover:border-blue-600"
+        >
           <span className="text-xs font-medium text-slate-500 dark:text-slate-400">Pendentes</span>
           <p className="mt-1 text-2xl font-bold text-blue-600 dark:text-blue-400">{pendingCount}</p>
-        </div>
-        <div className="card p-4">
+        </button>
+
+        <button
+          type="button"
+          onClick={() => onNavigate('tarefas', { tasksView: 'pending' })}
+          className="card cursor-pointer p-4 text-left transition hover:border-red-400 hover:shadow-md active:scale-[0.98] dark:hover:border-red-600"
+        >
           <span className="text-xs font-medium text-slate-500 dark:text-slate-400">Atrasadas</span>
           <p className="mt-1 text-2xl font-bold text-red-600 dark:text-red-400">
             {overdueTasks.length}
           </p>
-        </div>
-        <div className="card p-4">
+        </button>
+
+        <button
+          type="button"
+          onClick={() => onNavigate('metas')}
+          className="card cursor-pointer p-4 text-left transition hover:border-violet-400 hover:shadow-md active:scale-[0.98] dark:hover:border-violet-600"
+        >
           <span className="text-xs font-medium text-slate-500 dark:text-slate-400">Metas ativas</span>
           <p className="mt-1 text-2xl font-bold text-violet-600 dark:text-violet-400">
             {activeGoals.length}
           </p>
-        </div>
+        </button>
       </div>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">

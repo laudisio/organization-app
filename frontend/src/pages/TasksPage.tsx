@@ -1,9 +1,10 @@
-import { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Bell,
   CheckCircle2,
   Circle,
   Edit3,
+  GripVertical,
   Plus,
   Repeat,
   Slash,
@@ -25,14 +26,60 @@ import { TaskFormModal } from '../components/TaskFormModal';
 import { useAppData } from '../context/AppDataContext';
 import { api } from '../services/api';
 
-export function TasksPage() {
+const ORDER_STORAGE_KEY = 'organization-app:task-order-v1';
+
+function loadSavedOrder(): string[] {
+  try {
+    const raw = localStorage.getItem(ORDER_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed.filter((x): x is string => typeof x === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveOrder(order: string[]) {
+  try {
+    localStorage.setItem(ORDER_STORAGE_KEY, JSON.stringify(order));
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
+function applyCustomOrder(items: TaskDisplayItem[], order: string[]): TaskDisplayItem[] {
+  if (order.length === 0) return items;
+  const rank = new Map(order.map((id, idx) => [id, idx]));
+  return [...items].sort((a, b) => {
+    const ra = rank.get(a.id);
+    const rb = rank.get(b.id);
+    if (ra !== undefined && rb !== undefined) return ra - rb;
+    if (ra !== undefined) return -1;
+    if (rb !== undefined) return 1;
+    return 0;
+  });
+}
+
+export function TasksPage({
+  initialViewMode = 'pending',
+}: {
+  initialViewMode?: 'pending' | 'completed';
+}) {
   const { data, timezone, runMutation, saving } = useAppData();
   const todayStr = getTodayDateStr(timezone);
 
-  const [viewMode, setViewMode] = useState<'pending' | 'completed'>('pending');
+  const [viewMode, setViewMode] = useState<'pending' | 'completed'>(initialViewMode);
+  const [customOrder, setCustomOrder] = useState<string[]>(loadSavedOrder);
+  const [draggingId, setDraggingId] = useState<string | null>(null);
+  const listRef = useRef<HTMLUListElement | null>(null);
+
   const [modalOpen, setModalOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<TaskDisplayItem | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<TaskDisplayItem | null>(null);
+
+  useEffect(() => {
+    setViewMode(initialViewMode);
+  }, [initialViewMode]);
 
   const tags = data?.tags ?? [];
   const tagMap = useMemo(() => new Map(tags.map((t) => [t.id, t])), [tags]);
@@ -50,7 +97,7 @@ export function TasksPage() {
   }, [data, todayStr]);
 
   const pendingItems = useMemo(() => {
-    return resolvedItems
+    const base = resolvedItems
       .filter((item) => item.status === 'pendente' || item.status === 'em_andamento')
       .sort((a, b) => {
         const da = a.dueDate || '9999-12-31';
@@ -58,15 +105,63 @@ export function TasksPage() {
         if (da !== db) return da.localeCompare(db);
         return (a.dueTime || '23:59').localeCompare(b.dueTime || '23:59');
       });
-  }, [resolvedItems]);
+    return applyCustomOrder(base, customOrder);
+  }, [resolvedItems, customOrder]);
 
   const completedItems = useMemo(() => {
-    return resolvedItems
+    const base = resolvedItems
       .filter((item) => item.status === 'concluida')
       .sort((a, b) => (b.completedAt || b.updatedAt).localeCompare(a.completedAt || a.updatedAt));
-  }, [resolvedItems]);
+    return applyCustomOrder(base, customOrder);
+  }, [resolvedItems, customOrder]);
 
   const displayedItems = viewMode === 'pending' ? pendingItems : completedItems;
+
+  const moveItem = (fromId: string, toId: string) => {
+    if (fromId === toId) return;
+    const currentIds = displayedItems.map((i) => i.id);
+    const fromIdx = currentIds.indexOf(fromId);
+    const toIdx = currentIds.indexOf(toId);
+    if (fromIdx === -1 || toIdx === -1) return;
+
+    const reordered = [...currentIds];
+    const [moved] = reordered.splice(fromIdx, 1);
+    reordered.splice(toIdx, 0, moved);
+
+    // Preserve IDs from the other tab as well
+    const otherIds = customOrder.filter((id) => !reordered.includes(id));
+    const nextOrder = [...reordered, ...otherIds];
+    setCustomOrder(nextOrder);
+    saveOrder(nextOrder);
+  };
+
+  const handleDragStart = (e: React.PointerEvent<HTMLButtonElement>, itemId: string) => {
+    e.preventDefault();
+    e.currentTarget.setPointerCapture(e.pointerId);
+    setDraggingId(itemId);
+  };
+
+  const handleDragMove = (e: React.PointerEvent<HTMLButtonElement>) => {
+    if (!draggingId || !listRef.current) return;
+    const pointerY = e.clientY;
+    const children = Array.from(listRef.current.children) as HTMLElement[];
+    for (const el of children) {
+      const targetId = el.dataset.taskId;
+      if (!targetId || targetId === draggingId) continue;
+      const rect = el.getBoundingClientRect();
+      if (pointerY >= rect.top && pointerY <= rect.bottom) {
+        moveItem(draggingId, targetId);
+        break;
+      }
+    }
+  };
+
+  const handleDragEnd = (e: React.PointerEvent<HTMLButtonElement>) => {
+    if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+      e.currentTarget.releasePointerCapture(e.pointerId);
+    }
+    setDraggingId(null);
+  };
 
   const handleToggleComplete = async (item: TaskDisplayItem) => {
     const nextStatus = item.status === 'concluida' ? 'pendente' : 'concluida';
@@ -154,7 +249,7 @@ export function TasksPage() {
             : 'Nenhuma tarefa concluída.'}
         </div>
       ) : (
-        <ul className="space-y-3">
+        <ul ref={listRef} className="space-y-3">
           {displayedItems.map((item) => {
             const overdue = isItemOverdue(item.dueDate, item.dueTime, item.status, timezone);
             const lateLabel =
@@ -162,22 +257,39 @@ export function TasksPage() {
                 ? formatOverdueDurationPT(item.dueDate, item.dueTime, timezone)
                 : null;
             const done = item.status === 'concluida';
+            const isDragging = draggingId === item.id;
             const hasMeta =
               item.isRecurring || item.reminders.length > 0 || item.tagIds.length > 0;
 
             return (
               <li
                 key={item.id}
-                className={`rounded-2xl border-2 bg-white p-4 shadow-md transition hover:shadow-lg dark:bg-slate-900 ${
-                  overdue
-                    ? 'border-red-300 border-l-4 border-l-red-500 dark:border-red-900/70 dark:border-l-red-500'
-                    : done
-                      ? 'border-emerald-200 dark:border-emerald-900/60'
-                      : 'border-slate-200/90 dark:border-slate-700/80'
+                data-task-id={item.id}
+                className={`rounded-2xl border-2 bg-white p-4 shadow-md transition dark:bg-slate-900 ${
+                  isDragging
+                    ? 'relative z-10 scale-[1.01] border-blue-500 shadow-xl ring-2 ring-blue-500/40'
+                    : overdue
+                      ? 'border-red-300 border-l-4 border-l-red-500 hover:shadow-lg dark:border-red-900/70 dark:border-l-red-500'
+                      : done
+                        ? 'border-emerald-200 hover:shadow-lg dark:border-emerald-900/60'
+                        : 'border-slate-200/90 hover:shadow-lg dark:border-slate-700/80'
                 }`}
               >
-                <div className="flex items-start justify-between gap-3">
-                  <div className="flex min-w-0 flex-1 items-start gap-3">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="flex min-w-0 flex-1 items-start gap-2.5">
+                    <button
+                      type="button"
+                      onPointerDown={(e) => handleDragStart(e, item.id)}
+                      onPointerMove={handleDragMove}
+                      onPointerUp={handleDragEnd}
+                      onPointerCancel={handleDragEnd}
+                      className="mt-0.5 shrink-0 touch-none cursor-grab rounded-lg p-1 text-slate-400 transition hover:bg-slate-100 hover:text-slate-600 active:cursor-grabbing dark:hover:bg-slate-800 dark:hover:text-slate-200"
+                      title="Arrastar para reordenar"
+                      aria-label={`Arrastar para reordenar ${item.title}`}
+                    >
+                      <GripVertical className="h-5 w-5" />
+                    </button>
+
                     <button
                       type="button"
                       onClick={() => handleToggleComplete(item)}

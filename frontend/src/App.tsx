@@ -25,9 +25,18 @@ function getInitialSectionFromPath(): NavSection {
 function AuthenticatedApp() {
   const { data, loading, error, reload } = useAppData();
   const [section, setSection] = useState<NavSection>(getInitialSectionFromPath);
+  const [tasksInitialView, setTasksInitialView] = useState<'pending' | 'completed'>('pending');
   const [quickTaskOpen, setQuickTaskOpen] = useState(false);
 
-  const handleSelectSection = (next: NavSection) => {
+  const handleSelectSection = (
+    next: NavSection,
+    options?: { tasksView?: 'pending' | 'completed' },
+  ) => {
+    if (options?.tasksView) {
+      setTasksInitialView(options.tasksView);
+    } else if (next === 'tarefas') {
+      setTasksInitialView('pending');
+    }
     setSection(next);
     const nextPath = next === 'painel' ? '/' : `/${next}`;
     if (window.location.pathname !== nextPath) {
@@ -68,7 +77,7 @@ function AuthenticatedApp() {
       onQuickAddTask={() => setQuickTaskOpen(true)}
     >
       {section === 'painel' && <DashboardPage onNavigate={handleSelectSection} />}
-      {section === 'tarefas' && <TasksPage />}
+      {section === 'tarefas' && <TasksPage initialViewMode={tasksInitialView} />}
       {section === 'metas' && <GoalsPage />}
       {section === 'calendario' && <CalendarPage />}
       {section === 'historico' && <HistoryPage />}
