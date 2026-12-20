@@ -138,7 +138,7 @@ export function Layout({
       </aside>
 
       {/* Main Content */}
-      <div className="flex min-w-0 flex-1 flex-col pb-20 lg:pb-0">
+      <div className="flex min-w-0 flex-1 flex-col pb-24 lg:pb-0">
         {/* Mobile Header */}
         <header className="sticky top-0 z-30 flex items-center justify-between border-b border-slate-200 bg-white/95 px-4 py-3 backdrop-blur-xs dark:border-slate-800 dark:bg-slate-900/95 lg:hidden">
           <div>
@@ -238,7 +238,7 @@ export function Layout({
       <button
         type="button"
         onClick={onQuickAddTask}
-        className="fixed bottom-20 right-4 z-40 flex h-13 w-13 items-center justify-center rounded-full bg-blue-600 p-3.5 text-white shadow-lg transition hover:bg-blue-700 lg:hidden"
+        className="fixed bottom-24 right-4 z-40 flex h-13 w-13 items-center justify-center rounded-full bg-blue-600 p-3.5 text-white shadow-lg transition hover:bg-blue-700 lg:hidden"
         aria-label="Adicionar nova tarefa"
       >
         <Plus className="h-6 w-6" />
@@ -247,7 +247,7 @@ export function Layout({
       {/* Mobile Bottom Navigation */}
       <nav
         aria-label="Navegação inferior"
-        className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-6 border-t border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900 lg:hidden"
+        className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-6 border-t border-slate-200 bg-white pb-[env(safe-area-inset-bottom)] dark:border-slate-800 dark:bg-slate-900 lg:hidden"
       >
         {NAV_ITEMS.map((item) => {
           const Icon = item.icon;
@@ -258,13 +258,13 @@ export function Layout({
               type="button"
               onClick={() => onSelectSection(item.id)}
               aria-current={active ? 'page' : undefined}
-              className={`flex flex-col items-center justify-center gap-1 py-2 text-[10px] font-medium ${
+              className={`flex flex-col items-center justify-center gap-1.5 py-3 text-[11px] font-medium ${
                 active
                   ? 'text-blue-600 dark:text-blue-400'
                   : 'text-slate-500 dark:text-slate-400'
               }`}
             >
-              <Icon className="h-4 w-4" aria-hidden="true" />
+              <Icon className="h-6 w-6" aria-hidden="true" />
               <span className="truncate">{item.label}</span>
             </button>
           );

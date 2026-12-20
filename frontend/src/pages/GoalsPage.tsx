@@ -1,11 +1,11 @@
 import { useMemo, useState } from 'react';
 import {
   Bell,
+  CheckCircle2,
   ChevronDown,
   ChevronUp,
   Edit3,
   Plus,
-  Search,
   Trash2,
   TrendingUp,
 } from 'lucide-react';
@@ -23,10 +23,7 @@ import { api } from '../services/api';
 
 export function GoalsPage() {
   const { data, timezone, runMutation, saving } = useAppData();
-  const [search, setSearch] = useState('');
-  const [tagFilter, setTagFilter] = useState('all');
-  const [statusFilter, setStatusFilter] = useState('all');
-  const [overdueOnly, setOverdueOnly] = useState(false);
+  const [viewMode, setViewMode] = useState<'pending' | 'completed'>('pending');
 
   const [formOpen, setFormOpen] = useState(false);
   const [editingGoal, setEditingGoal] = useState<Goal | null>(null);
@@ -37,22 +34,23 @@ export function GoalsPage() {
   const tags = data?.tags ?? [];
   const tagMap = useMemo(() => new Map(tags.map((t) => [t.id, t])), [tags]);
 
-  const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase();
+  const allGoals = useMemo(() => {
     return (data?.goals ?? [])
       .map((goal) => ({ goal, metrics: computeGoalMetrics(goal, timezone) }))
-      .filter(({ goal, metrics }) => {
-        if (q) {
-          const hay = `${goal.title} ${goal.description || ''}`.toLowerCase();
-          if (!hay.includes(q)) return false;
-        }
-        if (tagFilter !== 'all' && !goal.tagIds.includes(tagFilter)) return false;
-        if (statusFilter !== 'all' && goal.status !== statusFilter) return false;
-        if (overdueOnly && !metrics.isOverdue) return false;
-        return true;
-      })
       .sort((a, b) => a.goal.deadline.localeCompare(b.goal.deadline));
-  }, [data?.goals, search, tagFilter, statusFilter, overdueOnly, timezone]);
+  }, [data?.goals, timezone]);
+
+  const pendingGoals = useMemo(
+    () => allGoals.filter(({ goal }) => goal.status !== 'concluida'),
+    [allGoals],
+  );
+
+  const completedGoals = useMemo(
+    () => allGoals.filter(({ goal }) => goal.status === 'concluida'),
+    [allGoals],
+  );
+
+  const displayedGoals = viewMode === 'pending' ? pendingGoals : completedGoals;
 
   const handleDelete = async () => {
     if (!deleteTarget) return;
@@ -74,96 +72,78 @@ export function GoalsPage() {
             Acompanhe progresso percentual, prazos e histórico de evolução.
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => {
-            setEditingGoal(null);
-            setFormOpen(true);
-          }}
-          className="btn-primary"
-        >
-          <Plus className="h-4 w-4" />
-          Nova meta
-        </button>
-      </div>
 
-      {/* Filters */}
-      <div className="card grid grid-cols-1 gap-3 p-4 sm:grid-cols-4">
-        <div className="relative sm:col-span-2">
-          <Search
-            className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400"
-            aria-hidden="true"
-          />
-          <input
-            type="search"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Buscar metas..."
-            className="input-field pl-9"
-          />
+        <div className="flex w-full flex-nowrap items-center gap-1.5 sm:w-auto sm:gap-2">
+          <button
+            type="button"
+            onClick={() => setViewMode('pending')}
+            className={
+              viewMode === 'pending'
+                ? 'inline-flex flex-1 items-center justify-center gap-1 whitespace-nowrap rounded-xl border border-slate-900 bg-slate-900 px-2.5 py-2 text-xs font-semibold text-white shadow-sm transition sm:flex-none sm:px-3.5 sm:text-sm dark:border-white dark:bg-white dark:text-slate-900'
+                : 'btn-secondary flex-1 justify-center whitespace-nowrap px-2.5 py-2 text-xs sm:flex-none sm:px-3.5 sm:text-sm'
+            }
+          >
+            Pendentes ({pendingGoals.length})
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setViewMode('completed')}
+            className={
+              viewMode === 'completed'
+                ? 'inline-flex flex-1 items-center justify-center gap-1 whitespace-nowrap rounded-xl border border-emerald-600 bg-emerald-600 px-2.5 py-2 text-xs font-semibold text-white shadow-sm transition sm:flex-none sm:px-3.5 sm:text-sm'
+                : 'btn-secondary flex-1 justify-center whitespace-nowrap px-2.5 py-2 text-xs sm:flex-none sm:px-3.5 sm:text-sm'
+            }
+          >
+            <CheckCircle2 className="h-3.5 w-3.5 shrink-0 sm:h-4 sm:w-4" />
+            Concluídas ({completedGoals.length})
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setEditingGoal(null);
+              setFormOpen(true);
+            }}
+            className="btn-primary flex-1 justify-center whitespace-nowrap px-2.5 py-2 text-xs sm:flex-none sm:px-3.5 sm:text-sm"
+          >
+            <Plus className="h-3.5 w-3.5 shrink-0 sm:h-4 sm:w-4" />
+            Nova meta
+          </button>
         </div>
-
-        <select
-          value={tagFilter}
-          onChange={(e) => setTagFilter(e.target.value)}
-          className="input-field"
-          aria-label="Filtrar por etiqueta"
-        >
-          <option value="all">Todas as etiquetas</option>
-          {tags.map((t) => (
-            <option key={t.id} value={t.id}>
-              {t.name}
-            </option>
-          ))}
-        </select>
-
-        <select
-          value={statusFilter}
-          onChange={(e) => setStatusFilter(e.target.value)}
-          className="input-field"
-          aria-label="Filtrar por status"
-        >
-          <option value="all">Todos os status</option>
-          <option value="nao_iniciada">Não iniciada</option>
-          <option value="em_andamento">Em andamento</option>
-          <option value="pausada">Pausada</option>
-          <option value="concluida">Concluída</option>
-        </select>
-
-        <label className="flex cursor-pointer items-center gap-1.5 text-xs font-medium text-slate-600 dark:text-slate-300 sm:col-span-4">
-          <input
-            type="checkbox"
-            checked={overdueOnly}
-            onChange={(e) => setOverdueOnly(e.target.checked)}
-          />
-          Mostrar apenas metas atrasadas
-        </label>
       </div>
 
       {/* Goal cards */}
-      {filtered.length === 0 ? (
+      {displayedGoals.length === 0 ? (
         <div className="card p-8 text-center text-sm text-slate-500 dark:text-slate-400">
-          Nenhuma meta encontrada.
+          {viewMode === 'pending'
+            ? 'Nenhuma meta pendente no momento.'
+            : 'Nenhuma meta concluída ainda.'}
         </div>
       ) : (
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-          {filtered.map(({ goal, metrics }) => {
+          {displayedGoals.map(({ goal, metrics }) => {
             const isExpanded = expandedId === goal.id;
+            const done = goal.status === 'concluida';
             return (
               <article
                 key={goal.id}
-                className={`card flex flex-col justify-between p-5 ${
-                  metrics.isOverdue ? 'border-l-4 border-l-red-500' : ''
+                className={`flex flex-col justify-between rounded-2xl border-2 bg-white p-5 shadow-md transition hover:shadow-lg dark:bg-slate-900 ${
+                  metrics.isOverdue
+                    ? 'border-red-300 border-l-4 border-l-red-500 dark:border-red-900/70 dark:border-l-red-500'
+                    : done
+                      ? 'border-emerald-200 dark:border-emerald-900/60'
+                      : 'border-slate-200/90 dark:border-slate-700/80'
                 }`}
               >
                 <div>
                   <div className="flex items-start justify-between gap-2">
                     <div>
-                      <h3 className="text-base font-semibold text-slate-900 dark:text-white">
+                      <h3 className="text-base font-bold leading-snug text-slate-900 dark:text-white">
                         {goal.title}
                       </h3>
                       {goal.description && (
-                        <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">
+                        <p className="mt-1.5 text-sm text-slate-600 dark:text-slate-300">
                           {goal.description}
                         </p>
                       )}
@@ -197,7 +177,7 @@ export function GoalsPage() {
                   >
                     <div
                       className={`h-full rounded-full transition-all ${
-                        goal.status === 'concluida' ? 'bg-emerald-600' : 'bg-blue-600'
+                        done ? 'bg-emerald-600' : 'bg-blue-600'
                       }`}
                       style={{ width: `${goal.progress}%` }}
                     />
@@ -219,7 +199,7 @@ export function GoalsPage() {
                         metrics.isOverdue ? 'font-semibold text-red-600 dark:text-red-400' : ''
                       }
                     >
-                      {goal.status === 'concluida'
+                      {done
                         ? 'Concluída'
                         : metrics.isOverdue
                           ? `Atrasada há ${metrics.overdueDays} dia(s)`

@@ -127,14 +127,14 @@ export function TasksPage() {
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex w-full flex-nowrap items-center gap-1.5 sm:w-auto sm:gap-2">
           <button
             type="button"
             onClick={() => setViewMode('pending')}
             className={
               viewMode === 'pending'
-                ? 'inline-flex items-center gap-1.5 rounded-xl border border-slate-900 bg-slate-900 px-3.5 py-2 text-sm font-semibold text-white shadow-sm transition dark:border-white dark:bg-white dark:text-slate-900'
-                : 'btn-secondary'
+                ? 'inline-flex flex-1 items-center justify-center gap-1 whitespace-nowrap rounded-xl border border-slate-900 bg-slate-900 px-2.5 py-2 text-xs font-semibold text-white shadow-sm transition sm:flex-none sm:px-3.5 sm:text-sm dark:border-white dark:bg-white dark:text-slate-900'
+                : 'btn-secondary flex-1 justify-center whitespace-nowrap px-2.5 py-2 text-xs sm:flex-none sm:px-3.5 sm:text-sm'
             }
           >
             Pendentes ({pendingItems.length})
@@ -145,11 +145,11 @@ export function TasksPage() {
             onClick={() => setViewMode('completed')}
             className={
               viewMode === 'completed'
-                ? 'inline-flex items-center gap-1.5 rounded-xl border border-emerald-600 bg-emerald-600 px-3.5 py-2 text-sm font-semibold text-white shadow-sm transition'
-                : 'btn-secondary'
+                ? 'inline-flex flex-1 items-center justify-center gap-1 whitespace-nowrap rounded-xl border border-emerald-600 bg-emerald-600 px-2.5 py-2 text-xs font-semibold text-white shadow-sm transition sm:flex-none sm:px-3.5 sm:text-sm'
+                : 'btn-secondary flex-1 justify-center whitespace-nowrap px-2.5 py-2 text-xs sm:flex-none sm:px-3.5 sm:text-sm'
             }
           >
-            <CheckCircle2 className="h-4 w-4" />
+            <CheckCircle2 className="h-3.5 w-3.5 shrink-0 sm:h-4 sm:w-4" />
             Concluídas ({completedItems.length})
           </button>
 
@@ -159,9 +159,9 @@ export function TasksPage() {
               setEditingItem(null);
               setModalOpen(true);
             }}
-            className="btn-primary"
+            className="btn-primary flex-1 justify-center whitespace-nowrap px-2.5 py-2 text-xs sm:flex-none sm:px-3.5 sm:text-sm"
           >
-            <Plus className="h-4 w-4" />
+            <Plus className="h-3.5 w-3.5 shrink-0 sm:h-4 sm:w-4" />
             Nova tarefa
           </button>
         </div>
