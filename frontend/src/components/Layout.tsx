@@ -238,7 +238,7 @@ export function Layout({
       <button
         type="button"
         onClick={onQuickAddTask}
-        className="fixed bottom-24 right-4 z-40 flex h-13 w-13 items-center justify-center rounded-full bg-blue-600 p-3.5 text-white shadow-lg transition hover:bg-blue-700 lg:hidden"
+        className="fixed bottom-[calc(6.5rem+env(safe-area-inset-bottom))] right-4 z-40 flex h-13 w-13 items-center justify-center rounded-full bg-blue-600 p-3.5 text-white shadow-lg transition hover:bg-blue-700 lg:hidden"
         aria-label="Adicionar nova tarefa"
       >
         <Plus className="h-6 w-6" />
