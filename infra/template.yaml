@@ -142,8 +142,8 @@ Resources:
   ApiFunction:
     Type: AWS::Serverless::Function
     Properties:
-      CodeUri: ../backend/
-      Handler: src/handlers/api.handler
+      CodeUri: ../backend/dist-lambda/api/
+      Handler: index.handler
       Policies:
         - DynamoDBCrudPolicy:
             TableName: !Ref OrganizationTable
@@ -193,21 +193,13 @@ Resources:
             ApiId: !Ref HttpApi
             Path: /{proxy+}
             Method: DELETE
-    Metadata:
-      BuildMethod: esbuild
-      BuildProperties:
-        Minify: true
-        Target: es2022
-        Sourcemap: false
-        EntryPoints:
-          - src/handlers/api.ts
 
   # 5. Lambda de Lembretes por E-mail (funciona com navegador fechado)
   ReminderDispatcherFunction:
     Type: AWS::Serverless::Function
     Properties:
-      CodeUri: ../backend/
-      Handler: src/handlers/reminderDispatcher.handler
+      CodeUri: ../backend/dist-lambda/reminderDispatcher/
+      Handler: index.handler
       Policies:
         - DynamoDBCrudPolicy:
             TableName: !Ref OrganizationTable
@@ -225,21 +217,13 @@ Resources:
             Schedule: rate(1 minute)
             Description: Verifica e envia lembretes pendentes por e-mail
             Enabled: true
-    Metadata:
-      BuildMethod: esbuild
-      BuildProperties:
-        Minify: true
-        Target: es2022
-        Sourcemap: false
-        EntryPoints:
-          - src/handlers/reminderDispatcher.ts
 
   # 6. Lambda do Relatório Semanal Automático (respeita dia, hora e fuso configurados)
   WeeklyReportFunction:
     Type: AWS::Serverless::Function
     Properties:
-      CodeUri: ../backend/
-      Handler: src/handlers/weeklyReport.handler
+      CodeUri: ../backend/dist-lambda/weeklyReport/
+      Handler: index.handler
       Policies:
         - DynamoDBCrudPolicy:
             TableName: !Ref OrganizationTable
@@ -257,14 +241,6 @@ Resources:
             Schedule: rate(15 minutes)
             Description: Verifica se chegou o dia/horário configurado para o relatório semanal
             Enabled: true
-    Metadata:
-      BuildMethod: esbuild
-      BuildProperties:
-        Minify: true
-        Target: es2022
-        Sourcemap: false
-        EntryPoints:
-          - src/handlers/weeklyReport.ts
 
 Outputs:
   ApiUrl:

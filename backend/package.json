@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "tsx watch src/localServer.ts",
     "build": "tsc -p tsconfig.json",
+    "bundle:lambda": "esbuild src/handlers/api.ts --bundle --platform=node --target=node20 --format=cjs --minify --outfile=dist-lambda/api/index.js && esbuild src/handlers/reminderDispatcher.ts --bundle --platform=node --target=node20 --format=cjs --minify --outfile=dist-lambda/reminderDispatcher/index.js && esbuild src/handlers/weeklyReport.ts --bundle --platform=node --target=node20 --format=cjs --minify --outfile=dist-lambda/weeklyReport/index.js",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run"
   },

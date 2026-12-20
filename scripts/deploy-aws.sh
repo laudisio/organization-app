@@ -30,11 +30,15 @@ echo "[1/5] Solicitando verificação do e-mail $EMAIL no Amazon SES..."
 aws ses verify-email-identity --email-address "$EMAIL" --region "$REGION"
 echo "  -> OK! (Se ainda não clicou no link da AWS no seu Gmail, clique lá para liberar envios.)"
 
-# 3. Instalar dependências e compilar pacote shared
+# 3. Instalar dependências, compilar shared e empacotar Lambdas
 echo ""
-echo "[2/5] Instalando dependências e compilando @organization-app/shared..."
+echo "[2/5] Instalando dependências, compilando shared e empacotando Lambdas..."
 npm ci
+if [ -f node_modules/esbuild/install.js ]; then
+  node node_modules/esbuild/install.js >/dev/null 2>&1 || true
+fi
 npm run build --workspace=shared
+npm run bundle:lambda --workspace=backend
 
 # 4. Descobrir App do Amplify (se já foi conectado ao GitHub)
 APP_BASE_URL="http://localhost:5173"
