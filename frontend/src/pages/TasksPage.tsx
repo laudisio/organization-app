@@ -99,12 +99,7 @@ export function TasksPage({
   const pendingItems = useMemo(() => {
     const base = resolvedItems
       .filter((item) => item.status === 'pendente' || item.status === 'em_andamento')
-      .sort((a, b) => {
-        const da = a.dueDate || '9999-12-31';
-        const db = b.dueDate || '9999-12-31';
-        if (da !== db) return da.localeCompare(db);
-        return (a.dueTime || '23:59').localeCompare(b.dueTime || '23:59');
-      });
+      .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
     return applyCustomOrder(base, customOrder);
   }, [resolvedItems, customOrder]);
 
