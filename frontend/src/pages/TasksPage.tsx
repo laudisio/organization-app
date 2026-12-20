@@ -7,12 +7,10 @@ import {
   Edit3,
   Plus,
   Repeat,
-  Search,
   Slash,
   Trash2,
 } from 'lucide-react';
 import {
-  Priority,
   TaskDisplayItem,
   addDays,
   formatOpenAgePT,
@@ -24,28 +22,16 @@ import {
   resolveTaskDisplayItems,
 } from '@organization-app/shared';
 import { ConfirmDialog } from '../components/ConfirmDialog';
-import { PriorityBadge, TagPill, TaskStatusBadge } from '../components/StatusBadge';
+import { TagPill, TaskStatusBadge } from '../components/StatusBadge';
 import { TaskFormModal } from '../components/TaskFormModal';
 import { useAppData } from '../context/AppDataContext';
 import { api } from '../services/api';
-
-const PRIORITY_RANK: Record<Priority, number> = { alta: 3, media: 2, baixa: 1 };
 
 export function TasksPage() {
   const { data, timezone, runMutation, saving } = useAppData();
   const todayStr = getTodayDateStr(timezone);
 
-  const [search, setSearch] = useState('');
-  const [tagFilter, setTagFilter] = useState('all');
-  const [typeFilter, setTypeFilter] = useState<'all' | 'single' | 'recurring'>('all');
-  const [statusFilter, setStatusFilter] = useState('open');
-  const [priorityFilter, setPriorityFilter] = useState<'all' | Priority>('all');
-  const [periodFilter, setPeriodFilter] = useState<'all' | 'today' | '7d' | '30d' | 'no_due'>('all');
-  const [overdueOnly, setOverdueOnly] = useState(false);
-  const [withRemindersOnly, setWithRemindersOnly] = useState(false);
-  const [showArchived, setShowArchived] = useState(false);
-  const [sortBy, setSortBy] = useState<'dueDate' | 'createdAt' | 'priority'>('dueDate');
-
+  const [viewMode, setViewMode] = useState<'pending' | 'completed'>('pending');
   const [modalOpen, setModalOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<TaskDisplayItem | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<TaskDisplayItem | null>(null);
@@ -55,7 +41,7 @@ export function TasksPage() {
 
   const resolvedItems = useMemo(() => {
     if (!data) return [];
-    const baseTasks = data.tasks.filter((t) => (showArchived ? t.archived : !t.archived));
+    const baseTasks = data.tasks.filter((t) => !t.archived);
     return resolveTaskDisplayItems(
       baseTasks,
       data.occurrences,
@@ -63,67 +49,26 @@ export function TasksPage() {
       addDays(todayStr, 30),
       todayStr,
     );
-  }, [data, showArchived, todayStr]);
+  }, [data, todayStr]);
 
-  const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    const next7 = addDays(todayStr, 7);
-    const next30 = addDays(todayStr, 30);
-
+  const pendingItems = useMemo(() => {
     return resolvedItems
-      .filter((item) => {
-        if (q) {
-          const hay = `${item.title} ${item.description || ''}`.toLowerCase();
-          if (!hay.includes(q)) return false;
-        }
-        if (tagFilter !== 'all' && !item.tagIds.includes(tagFilter)) return false;
-        if (typeFilter === 'single' && item.isRecurring) return false;
-        if (typeFilter === 'recurring' && !item.isRecurring) return false;
-        if (priorityFilter !== 'all' && item.priority !== priorityFilter) return false;
-
-        if (statusFilter === 'open') {
-          if (item.status !== 'pendente' && item.status !== 'em_andamento') return false;
-        } else if (statusFilter !== 'all' && item.status !== statusFilter) {
-          return false;
-        }
-
-        if (periodFilter === 'today' && item.dueDate !== todayStr) return false;
-        if (periodFilter === '7d' && (!item.dueDate || item.dueDate > next7)) return false;
-        if (periodFilter === '30d' && (!item.dueDate || item.dueDate > next30)) return false;
-        if (periodFilter === 'no_due' && item.dueDate) return false;
-
-        const overdue = isItemOverdue(item.dueDate, item.dueTime, item.status, timezone);
-        if (overdueOnly && !overdue) return false;
-        if (withRemindersOnly && (!item.reminders || item.reminders.length === 0)) return false;
-
-        return true;
-      })
+      .filter((item) => item.status === 'pendente' || item.status === 'em_andamento')
       .sort((a, b) => {
-        if (sortBy === 'priority') {
-          return PRIORITY_RANK[b.priority] - PRIORITY_RANK[a.priority];
-        }
-        if (sortBy === 'createdAt') {
-          return b.createdAt.localeCompare(a.createdAt);
-        }
         const da = a.dueDate || '9999-12-31';
         const db = b.dueDate || '9999-12-31';
         if (da !== db) return da.localeCompare(db);
         return (a.dueTime || '23:59').localeCompare(b.dueTime || '23:59');
       });
-  }, [
-    resolvedItems,
-    search,
-    tagFilter,
-    typeFilter,
-    priorityFilter,
-    statusFilter,
-    periodFilter,
-    overdueOnly,
-    withRemindersOnly,
-    sortBy,
-    todayStr,
-    timezone,
-  ]);
+  }, [resolvedItems]);
+
+  const completedItems = useMemo(() => {
+    return resolvedItems
+      .filter((item) => item.status === 'concluida')
+      .sort((a, b) => (b.completedAt || b.updatedAt).localeCompare(a.completedAt || a.updatedAt));
+  }, [resolvedItems]);
+
+  const displayedItems = viewMode === 'pending' ? pendingItems : completedItems;
 
   const handleToggleComplete = async (item: TaskDisplayItem) => {
     const nextStatus = item.status === 'concluida' ? 'pendente' : 'concluida';
@@ -181,154 +126,57 @@ export function TasksPage() {
             Tarefas avulsas e recorrentes com ocorrências independentes.
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => {
-            setEditingItem(null);
-            setModalOpen(true);
-          }}
-          className="btn-primary"
-        >
-          <Plus className="h-4 w-4" />
-          Nova tarefa
-        </button>
-      </div>
 
-      {/* Filters */}
-      <div className="card space-y-3 p-4">
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-4">
-          <div className="relative md:col-span-2">
-            <Search
-              className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400"
-              aria-hidden="true"
-            />
-            <input
-              type="search"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Buscar por título ou descrição..."
-              className="input-field pl-9"
-              aria-label="Buscar tarefas"
-            />
-          </div>
-
-          <select
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
-            className="input-field"
-            aria-label="Filtrar por status"
-          >
-            <option value="open">Abertas (pendentes/em andamento)</option>
-            <option value="all">Todos os status</option>
-            <option value="pendente">Pendentes</option>
-            <option value="em_andamento">Em andamento</option>
-            <option value="concluida">Concluídas</option>
-            <option value="cancelada">Canceladas</option>
-            <option value="ignorada">Ignoradas</option>
-          </select>
-
-          <select
-            value={sortBy}
-            onChange={(e) => setSortBy(e.target.value as 'dueDate' | 'createdAt' | 'priority')}
-            className="input-field"
-            aria-label="Ordenar por"
-          >
-            <option value="dueDate">Ordenar: Vencimento</option>
-            <option value="priority">Ordenar: Prioridade</option>
-            <option value="createdAt">Ordenar: Data de criação</option>
-          </select>
-        </div>
-
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          <select
-            value={tagFilter}
-            onChange={(e) => setTagFilter(e.target.value)}
-            className="input-field"
-            aria-label="Filtrar por etiqueta"
-          >
-            <option value="all">Todas as etiquetas</option>
-            {tags.map((t) => (
-              <option key={t.id} value={t.id}>
-                {t.name}
-              </option>
-            ))}
-          </select>
-
-          <select
-            value={typeFilter}
-            onChange={(e) => setTypeFilter(e.target.value as 'all' | 'single' | 'recurring')}
-            className="input-field"
-            aria-label="Filtrar por tipo"
-          >
-            <option value="all">Avulsas e recorrentes</option>
-            <option value="single">Apenas avulsas</option>
-            <option value="recurring">Apenas recorrentes</option>
-          </select>
-
-          <select
-            value={priorityFilter}
-            onChange={(e) => setPriorityFilter(e.target.value as 'all' | Priority)}
-            className="input-field"
-            aria-label="Filtrar por prioridade"
-          >
-            <option value="all">Todas as prioridades</option>
-            <option value="alta">Alta</option>
-            <option value="media">Média</option>
-            <option value="baixa">Baixa</option>
-          </select>
-
-          <select
-            value={periodFilter}
-            onChange={(e) =>
-              setPeriodFilter(e.target.value as 'all' | 'today' | '7d' | '30d' | 'no_due')
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setViewMode('pending')}
+            className={
+              viewMode === 'pending'
+                ? 'inline-flex items-center gap-1.5 rounded-xl border border-slate-900 bg-slate-900 px-3.5 py-2 text-sm font-semibold text-white shadow-sm transition dark:border-white dark:bg-white dark:text-slate-900'
+                : 'btn-secondary'
             }
-            className="input-field"
-            aria-label="Filtrar por período"
           >
-            <option value="all">Qualquer período</option>
-            <option value="today">Vence hoje</option>
-            <option value="7d">Próximos 7 dias</option>
-            <option value="30d">Próximos 30 dias</option>
-            <option value="no_due">Sem prazo</option>
-          </select>
-        </div>
+            Pendentes ({pendingItems.length})
+          </button>
 
-        <div className="flex flex-wrap gap-4 pt-1 text-xs font-medium text-slate-600 dark:text-slate-300">
-          <label className="flex cursor-pointer items-center gap-1.5">
-            <input
-              type="checkbox"
-              checked={overdueOnly}
-              onChange={(e) => setOverdueOnly(e.target.checked)}
-            />
-            Apenas atrasadas
-          </label>
-          <label className="flex cursor-pointer items-center gap-1.5">
-            <input
-              type="checkbox"
-              checked={withRemindersOnly}
-              onChange={(e) => setWithRemindersOnly(e.target.checked)}
-            />
-            Com lembretes ativos
-          </label>
-          <label className="flex cursor-pointer items-center gap-1.5">
-            <input
-              type="checkbox"
-              checked={showArchived}
-              onChange={(e) => setShowArchived(e.target.checked)}
-            />
-            Mostrar arquivadas
-          </label>
+          <button
+            type="button"
+            onClick={() => setViewMode('completed')}
+            className={
+              viewMode === 'completed'
+                ? 'inline-flex items-center gap-1.5 rounded-xl border border-emerald-600 bg-emerald-600 px-3.5 py-2 text-sm font-semibold text-white shadow-sm transition'
+                : 'btn-secondary'
+            }
+          >
+            <CheckCircle2 className="h-4 w-4" />
+            Concluídas ({completedItems.length})
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setEditingItem(null);
+              setModalOpen(true);
+            }}
+            className="btn-primary"
+          >
+            <Plus className="h-4 w-4" />
+            Nova tarefa
+          </button>
         </div>
       </div>
 
       {/* Task list */}
-      {filtered.length === 0 ? (
+      {displayedItems.length === 0 ? (
         <div className="card p-8 text-center text-sm text-slate-500 dark:text-slate-400">
-          Nenhuma tarefa encontrada com os filtros selecionados.
+          {viewMode === 'pending'
+            ? 'Nenhuma tarefa pendente no momento.'
+            : 'Nenhuma tarefa concluída ainda.'}
         </div>
       ) : (
-        <ul className="space-y-3">
-          {filtered.map((item) => {
+        <ul className="space-y-3.5">
+          {displayedItems.map((item) => {
             const overdue = isItemOverdue(item.dueDate, item.dueTime, item.status, timezone);
             const lateLabel =
               overdue && item.dueDate
@@ -340,12 +188,16 @@ export function TasksPage() {
             return (
               <li
                 key={item.id}
-                className={`card p-4 transition ${
-                  overdue ? 'border-l-4 border-l-red-500' : ''
+                className={`rounded-2xl border-2 bg-white p-5 shadow-md transition hover:shadow-lg dark:bg-slate-900 ${
+                  overdue
+                    ? 'border-red-300 border-l-4 border-l-red-500 dark:border-red-900/70 dark:border-l-red-500'
+                    : done
+                      ? 'border-emerald-200 dark:border-emerald-900/60'
+                      : 'border-slate-200/90 dark:border-slate-700/80'
                 }`}
               >
                 <div className="flex items-start justify-between gap-3">
-                  <div className="flex min-w-0 flex-1 items-start gap-3">
+                  <div className="flex min-w-0 flex-1 items-start gap-3.5">
                     <button
                       type="button"
                       onClick={() => handleToggleComplete(item)}
@@ -356,14 +208,14 @@ export function TasksPage() {
                       }`}
                       aria-label={done ? `Reabrir ${item.title}` : `Concluir ${item.title}`}
                     >
-                      {done ? <CheckCircle2 className="h-5 w-5" /> : <Circle className="h-5 w-5" />}
+                      {done ? <CheckCircle2 className="h-6 w-6" /> : <Circle className="h-6 w-6" />}
                     </button>
 
                     <div className="min-w-0 flex-1">
                       <p
-                        className={`text-sm font-semibold ${
+                        className={`text-base font-bold leading-snug ${
                           done
-                            ? 'text-slate-400 line-through dark:text-slate-500'
+                            ? 'text-slate-500 line-through dark:text-slate-400'
                             : 'text-slate-900 dark:text-white'
                         }`}
                       >
@@ -371,14 +223,13 @@ export function TasksPage() {
                       </p>
 
                       {item.description && (
-                        <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">
+                        <p className="mt-1.5 text-sm text-slate-600 dark:text-slate-300">
                           {item.description}
                         </p>
                       )}
 
-                      <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                      <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
                         <TaskStatusBadge status={item.status} overdue={overdue} />
-                        <PriorityBadge priority={item.priority} />
                         {item.isRecurring && (
                           <span className="inline-flex items-center gap-1 rounded-md bg-violet-50 px-2 py-0.5 text-xs font-medium text-violet-700 dark:bg-violet-950/50 dark:text-violet-300">
                             <Repeat className="h-3 w-3" aria-hidden="true" />
@@ -397,7 +248,7 @@ export function TasksPage() {
                         })}
                       </div>
 
-                      <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500 dark:text-slate-400">
+                      <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500 dark:text-slate-400">
                         <span>Prazo: {formatTaskDueBR(item.dueDate, item.dueTime)}</span>
                         <span>· {ageLabel}</span>
                         {lateLabel && (
