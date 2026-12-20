@@ -60,6 +60,25 @@ function applyCustomOrder(items: TaskDisplayItem[], order: string[]): TaskDispla
   });
 }
 
+interface MeasuredRect {
+  id: string;
+  top: number;
+  height: number;
+}
+
+interface DragState {
+  phase: 'dragging' | 'settling';
+  itemId: string;
+  fromIdx: number;
+  targetIdx: number;
+  offsetY: number;
+  draggedStep: number;
+  gap: number;
+  startY: number;
+  startScrollY: number;
+  rects: MeasuredRect[];
+}
+
 export function TasksPage({
   initialViewMode = 'pending',
 }: {
@@ -70,8 +89,9 @@ export function TasksPage({
 
   const [viewMode, setViewMode] = useState<'pending' | 'completed'>(initialViewMode);
   const [customOrder, setCustomOrder] = useState<string[]>(loadSavedOrder);
-  const [draggingId, setDraggingId] = useState<string | null>(null);
+  const [dragState, setDragState] = useState<DragState | null>(null);
   const listRef = useRef<HTMLUListElement | null>(null);
+  const settleTimerRef = useRef<number | null>(null);
 
   const [modalOpen, setModalOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<TaskDisplayItem | null>(null);
@@ -80,6 +100,14 @@ export function TasksPage({
   useEffect(() => {
     setViewMode(initialViewMode);
   }, [initialViewMode]);
+
+  useEffect(() => {
+    return () => {
+      if (settleTimerRef.current !== null) {
+        window.clearTimeout(settleTimerRef.current);
+      }
+    };
+  }, []);
 
   const tags = data?.tags ?? [];
   const tagMap = useMemo(() => new Map(tags.map((t) => [t.id, t])), [tags]);
@@ -112,16 +140,16 @@ export function TasksPage({
 
   const displayedItems = viewMode === 'pending' ? pendingItems : completedItems;
 
-  const moveItem = (fromId: string, toId: string) => {
-    if (fromId === toId) return;
+  const commitReorder = (fromIdx: number, targetIdx: number) => {
+    if (fromIdx === targetIdx) return;
     const currentIds = displayedItems.map((i) => i.id);
-    const fromIdx = currentIds.indexOf(fromId);
-    const toIdx = currentIds.indexOf(toId);
-    if (fromIdx === -1 || toIdx === -1) return;
+    if (fromIdx < 0 || targetIdx < 0 || fromIdx >= currentIds.length || targetIdx >= currentIds.length) {
+      return;
+    }
 
     const reordered = [...currentIds];
     const [moved] = reordered.splice(fromIdx, 1);
-    reordered.splice(toIdx, 0, moved);
+    reordered.splice(targetIdx, 0, moved);
 
     // Preserve IDs from the other tab as well
     const otherIds = customOrder.filter((id) => !reordered.includes(id));
@@ -131,31 +159,97 @@ export function TasksPage({
   };
 
   const handleDragStart = (e: React.PointerEvent<HTMLButtonElement>, itemId: string) => {
+    if (!listRef.current || dragState?.phase === 'settling') return;
+
+    const children = Array.from(listRef.current.children) as HTMLElement[];
+    const rects: MeasuredRect[] = children.map((el) => {
+      const r = el.getBoundingClientRect();
+      return {
+        id: el.dataset.taskId || '',
+        top: r.top,
+        height: r.height,
+      };
+    });
+
+    const fromIdx = rects.findIndex((r) => r.id === itemId);
+    if (fromIdx === -1) return;
+
+    const gap =
+      rects.length > 1 ? Math.max(0, rects[1].top - (rects[0].top + rects[0].height)) : 12;
+
     e.preventDefault();
     e.currentTarget.setPointerCapture(e.pointerId);
-    setDraggingId(itemId);
+
+    setDragState({
+      phase: 'dragging',
+      itemId,
+      fromIdx,
+      targetIdx: fromIdx,
+      offsetY: 0,
+      draggedStep: rects[fromIdx].height + gap,
+      gap,
+      startY: e.clientY,
+      startScrollY: window.scrollY,
+      rects,
+    });
   };
 
   const handleDragMove = (e: React.PointerEvent<HTMLButtonElement>) => {
-    if (!draggingId || !listRef.current) return;
-    const pointerY = e.clientY;
-    const children = Array.from(listRef.current.children) as HTMLElement[];
-    for (const el of children) {
-      const targetId = el.dataset.taskId;
-      if (!targetId || targetId === draggingId) continue;
-      const rect = el.getBoundingClientRect();
-      if (pointerY >= rect.top && pointerY <= rect.bottom) {
-        moveItem(draggingId, targetId);
-        break;
+    setDragState((prev) => {
+      if (!prev || prev.phase !== 'dragging') return prev;
+      const offsetY = e.clientY - prev.startY + (window.scrollY - prev.startScrollY);
+      const fromRect = prev.rects[prev.fromIdx];
+      const dragCenterY = fromRect.top + fromRect.height / 2 + offsetY;
+
+      let targetIdx = prev.fromIdx;
+      if (offsetY > 0) {
+        for (let i = prev.fromIdx + 1; i < prev.rects.length; i++) {
+          const r = prev.rects[i];
+          if (dragCenterY > r.top + r.height / 2) {
+            targetIdx = i;
+          } else {
+            break;
+          }
+        }
+      } else if (offsetY < 0) {
+        for (let i = prev.fromIdx - 1; i >= 0; i--) {
+          const r = prev.rects[i];
+          if (dragCenterY < r.top + r.height / 2) {
+            targetIdx = i;
+          } else {
+            break;
+          }
+        }
       }
-    }
+
+      return { ...prev, offsetY, targetIdx };
+    });
   };
 
   const handleDragEnd = (e: React.PointerEvent<HTMLButtonElement>) => {
     if (e.currentTarget.hasPointerCapture(e.pointerId)) {
       e.currentTarget.releasePointerCapture(e.pointerId);
     }
-    setDraggingId(null);
+
+    if (!dragState || dragState.phase !== 'dragging') return;
+
+    let settleOffsetY = 0;
+    if (dragState.targetIdx > dragState.fromIdx) {
+      for (let k = dragState.fromIdx + 1; k <= dragState.targetIdx; k++) {
+        settleOffsetY += dragState.rects[k].height + dragState.gap;
+      }
+    } else if (dragState.targetIdx < dragState.fromIdx) {
+      settleOffsetY = dragState.rects[dragState.targetIdx].top - dragState.rects[dragState.fromIdx].top;
+    }
+
+    const { fromIdx, targetIdx } = dragState;
+    setDragState({ ...dragState, phase: 'settling', offsetY: settleOffsetY });
+
+    settleTimerRef.current = window.setTimeout(() => {
+      settleTimerRef.current = null;
+      commitReorder(fromIdx, targetIdx);
+      setDragState(null);
+    }, 200);
   };
 
   const handleToggleComplete = async (item: TaskDisplayItem) => {
@@ -244,30 +338,67 @@ export function TasksPage({
             : 'Nenhuma tarefa concluída.'}
         </div>
       ) : (
-        <ul ref={listRef} className="space-y-3">
-          {displayedItems.map((item) => {
+        <ul ref={listRef} className={`space-y-3 ${dragState ? 'select-none' : ''}`}>
+          {displayedItems.map((item, idx) => {
             const overdue = isItemOverdue(item.dueDate, item.dueTime, item.status, timezone);
             const lateLabel =
               overdue && item.dueDate
                 ? formatOverdueDurationPT(item.dueDate, item.dueTime, timezone)
                 : null;
             const done = item.status === 'concluida';
-            const isDragging = draggingId === item.id;
+            const isDragging = dragState?.itemId === item.id;
+            const isSettling = isDragging && dragState?.phase === 'settling';
             const hasMeta =
               item.isRecurring || item.reminders.length > 0 || item.tagIds.length > 0;
+
+            let cardStyle: React.CSSProperties | undefined;
+            if (dragState) {
+              if (isDragging) {
+                cardStyle = {
+                  transform: `translate3d(0, ${dragState.offsetY}px, 0) scale(${isSettling ? 1 : 1.02})`,
+                  transition: isSettling
+                    ? 'transform 200ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 200ms ease'
+                    : 'box-shadow 180ms ease, border-color 180ms ease',
+                  zIndex: 30,
+                  position: 'relative',
+                  willChange: 'transform',
+                };
+              } else {
+                let shiftY = 0;
+                if (
+                  dragState.fromIdx < dragState.targetIdx &&
+                  idx > dragState.fromIdx &&
+                  idx <= dragState.targetIdx
+                ) {
+                  shiftY = -dragState.draggedStep;
+                } else if (
+                  dragState.fromIdx > dragState.targetIdx &&
+                  idx >= dragState.targetIdx &&
+                  idx < dragState.fromIdx
+                ) {
+                  shiftY = dragState.draggedStep;
+                }
+                cardStyle = {
+                  transform: `translate3d(0, ${shiftY}px, 0)`,
+                  transition: 'transform 220ms cubic-bezier(0.22, 1, 0.36, 1)',
+                  willChange: 'transform',
+                };
+              }
+            }
 
             return (
               <li
                 key={item.id}
                 data-task-id={item.id}
-                className={`rounded-2xl border-2 bg-white p-4 shadow-md transition dark:bg-slate-900 ${
+                style={cardStyle}
+                className={`rounded-2xl border-2 bg-white p-4 dark:bg-slate-900 ${
                   isDragging
-                    ? 'relative z-10 scale-[1.01] border-blue-500 shadow-xl ring-2 ring-blue-500/40'
+                    ? 'border-blue-500 shadow-2xl ring-2 ring-blue-500/30'
                     : overdue
-                      ? 'border-red-300 border-l-4 border-l-red-500 hover:shadow-lg dark:border-red-900/70 dark:border-l-red-500'
+                      ? 'border-red-300 border-l-4 border-l-red-500 shadow-md hover:shadow-lg dark:border-red-900/70 dark:border-l-red-500'
                       : done
-                        ? 'border-emerald-200 hover:shadow-lg dark:border-emerald-900/60'
-                        : 'border-slate-200/90 hover:shadow-lg dark:border-slate-700/80'
+                        ? 'border-emerald-200 shadow-md hover:shadow-lg dark:border-emerald-900/60'
+                        : 'border-slate-200/90 shadow-md hover:shadow-lg dark:border-slate-700/80'
                 }`}
               >
                 <div className="flex items-start justify-between gap-2">
