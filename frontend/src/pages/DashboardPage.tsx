@@ -91,10 +91,10 @@ export function DashboardPage({
     <div className="space-y-6">
       <div>
         <h2 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
-          Painel do Dia
+          Painel
         </h2>
-        <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-          Hoje é {formatDateBR(todayStr)} · Fuso horário: {timezone}
+        <p className="mt-0.5 text-sm text-slate-500 dark:text-slate-400">
+          {formatDateBR(todayStr)}
         </p>
       </div>
 

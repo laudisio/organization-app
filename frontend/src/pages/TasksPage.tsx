@@ -1,6 +1,5 @@
 import { useMemo, useState } from 'react';
 import {
-  Archive,
   Bell,
   CheckCircle2,
   Circle,
@@ -13,7 +12,6 @@ import {
 import {
   TaskDisplayItem,
   addDays,
-  formatOpenAgePT,
   formatOverdueDurationPT,
   formatRecurrenceSummaryPT,
   formatTaskDueBR,
@@ -22,7 +20,7 @@ import {
   resolveTaskDisplayItems,
 } from '@organization-app/shared';
 import { ConfirmDialog } from '../components/ConfirmDialog';
-import { TagPill, TaskStatusBadge } from '../components/StatusBadge';
+import { TagPill } from '../components/StatusBadge';
 import { TaskFormModal } from '../components/TaskFormModal';
 import { useAppData } from '../context/AppDataContext';
 import { api } from '../services/api';
@@ -89,20 +87,7 @@ export function TasksPage() {
     if (!item.isRecurring || !item.occurrenceDate) return;
     await runMutation(
       () => api.updateOccurrence(item.taskId, item.occurrenceDate!, { status: 'ignorada' }),
-      'Ocorrência marcada como ignorada.',
-    );
-  };
-
-  const handleArchiveToggle = async (item: TaskDisplayItem) => {
-    const baseTask = data?.tasks.find((t) => t.id === item.taskId);
-    if (!baseTask) return;
-    await runMutation(
-      () =>
-        api.updateTask(baseTask.id, {
-          archived: !baseTask.archived,
-          version: baseTask.version,
-        }),
-      baseTask.archived ? 'Tarefa desarquivada.' : 'Tarefa arquivada.',
+      'Ocorrência ignorada.',
     );
   };
 
@@ -110,22 +95,17 @@ export function TasksPage() {
     if (!deleteTarget) return;
     const res = await runMutation(
       () => api.deleteTask(deleteTarget.taskId),
-      'Tarefa excluída (histórico preservado).',
+      'Tarefa excluída.',
     );
     if (res !== null) setDeleteTarget(null);
   };
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
-            Tarefas
-          </h2>
-          <p className="text-sm text-slate-500 dark:text-slate-400">
-            Tarefas avulsas e recorrentes com ocorrências independentes.
-          </p>
-        </div>
+        <h2 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
+          Tarefas
+        </h2>
 
         <div className="flex w-full flex-nowrap items-center gap-1.5 sm:w-auto sm:gap-2">
           <button
@@ -167,28 +147,28 @@ export function TasksPage() {
         </div>
       </div>
 
-      {/* Task list */}
       {displayedItems.length === 0 ? (
         <div className="card p-8 text-center text-sm text-slate-500 dark:text-slate-400">
           {viewMode === 'pending'
-            ? 'Nenhuma tarefa pendente no momento.'
-            : 'Nenhuma tarefa concluída ainda.'}
+            ? 'Nenhuma tarefa pendente.'
+            : 'Nenhuma tarefa concluída.'}
         </div>
       ) : (
-        <ul className="space-y-3.5">
+        <ul className="space-y-3">
           {displayedItems.map((item) => {
             const overdue = isItemOverdue(item.dueDate, item.dueTime, item.status, timezone);
             const lateLabel =
               overdue && item.dueDate
                 ? formatOverdueDurationPT(item.dueDate, item.dueTime, timezone)
                 : null;
-            const ageLabel = formatOpenAgePT(item.createdAt, timezone);
             const done = item.status === 'concluida';
+            const hasMeta =
+              item.isRecurring || item.reminders.length > 0 || item.tagIds.length > 0;
 
             return (
               <li
                 key={item.id}
-                className={`rounded-2xl border-2 bg-white p-5 shadow-md transition hover:shadow-lg dark:bg-slate-900 ${
+                className={`rounded-2xl border-2 bg-white p-4 shadow-md transition hover:shadow-lg dark:bg-slate-900 ${
                   overdue
                     ? 'border-red-300 border-l-4 border-l-red-500 dark:border-red-900/70 dark:border-l-red-500'
                     : done
@@ -197,7 +177,7 @@ export function TasksPage() {
                 }`}
               >
                 <div className="flex items-start justify-between gap-3">
-                  <div className="flex min-w-0 flex-1 items-start gap-3.5">
+                  <div className="flex min-w-0 flex-1 items-start gap-3">
                     <button
                       type="button"
                       onClick={() => handleToggleComplete(item)}
@@ -223,50 +203,54 @@ export function TasksPage() {
                       </p>
 
                       {item.description && (
-                        <p className="mt-1.5 text-sm text-slate-600 dark:text-slate-300">
+                        <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
                           {item.description}
                         </p>
                       )}
 
-                      <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
-                        <TaskStatusBadge status={item.status} overdue={overdue} />
-                        {item.isRecurring && (
-                          <span className="inline-flex items-center gap-1 rounded-md bg-violet-50 px-2 py-0.5 text-xs font-medium text-violet-700 dark:bg-violet-950/50 dark:text-violet-300">
-                            <Repeat className="h-3 w-3" aria-hidden="true" />
-                            {formatRecurrenceSummaryPT(item.recurrence)}
-                          </span>
-                        )}
-                        {item.reminders.length > 0 && (
-                          <span className="inline-flex items-center gap-1 rounded-md bg-blue-50 px-2 py-0.5 text-xs font-medium text-blue-700 dark:bg-blue-950/50 dark:text-blue-300">
-                            <Bell className="h-3 w-3" aria-hidden="true" />
-                            {item.reminders.length} lembrete(s)
-                          </span>
-                        )}
-                        {item.tagIds.map((id) => {
-                          const tag = tagMap.get(id);
-                          return tag ? <TagPill key={id} tag={tag} /> : null;
-                        })}
-                      </div>
+                      {hasMeta && (
+                        <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                          {item.isRecurring && (
+                            <span className="inline-flex items-center gap-1 rounded-md bg-violet-50 px-2 py-0.5 text-xs font-medium text-violet-700 dark:bg-violet-950/50 dark:text-violet-300">
+                              <Repeat className="h-3 w-3" aria-hidden="true" />
+                              {formatRecurrenceSummaryPT(item.recurrence)}
+                            </span>
+                          )}
+                          {item.reminders.length > 0 && (
+                            <span className="inline-flex items-center gap-1 rounded-md bg-blue-50 px-2 py-0.5 text-xs font-medium text-blue-700 dark:bg-blue-950/50 dark:text-blue-300">
+                              <Bell className="h-3 w-3" aria-hidden="true" />
+                              {item.reminders.length}
+                            </span>
+                          )}
+                          {item.tagIds.map((id) => {
+                            const tag = tagMap.get(id);
+                            return tag ? <TagPill key={id} tag={tag} /> : null;
+                          })}
+                        </div>
+                      )}
 
-                      <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500 dark:text-slate-400">
-                        <span>Prazo: {formatTaskDueBR(item.dueDate, item.dueTime)}</span>
-                        <span>· {ageLabel}</span>
-                        {lateLabel && (
-                          <span className="font-semibold text-red-600 dark:text-red-400">
-                            · {lateLabel}
-                          </span>
-                        )}
-                      </div>
+                      {(item.dueDate || lateLabel) && (
+                        <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500 dark:text-slate-400">
+                          {item.dueDate && (
+                            <span>{formatTaskDueBR(item.dueDate, item.dueTime)}</span>
+                          )}
+                          {lateLabel && (
+                            <span className="font-semibold text-red-600 dark:text-red-400">
+                              · {lateLabel}
+                            </span>
+                          )}
+                        </div>
+                      )}
                     </div>
                   </div>
 
-                  <div className="flex shrink-0 items-center gap-1">
+                  <div className="flex shrink-0 items-center gap-0.5">
                     {item.isRecurring && overdue && (
                       <button
                         type="button"
                         onClick={() => handleIgnoreOccurrence(item)}
                         className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-800 dark:hover:bg-slate-800"
-                        title="Ignorar esta ocorrência atrasada"
+                        title="Ignorar ocorrência"
                         aria-label={`Ignorar ocorrência ${item.title}`}
                       >
                         <Slash className="h-4 w-4" />
@@ -279,25 +263,16 @@ export function TasksPage() {
                         setModalOpen(true);
                       }}
                       className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 hover:text-blue-600 dark:hover:bg-slate-800"
-                      title="Editar tarefa"
+                      title="Editar"
                       aria-label={`Editar ${item.title}`}
                     >
                       <Edit3 className="h-4 w-4" />
                     </button>
                     <button
                       type="button"
-                      onClick={() => handleArchiveToggle(item)}
-                      className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 hover:text-amber-600 dark:hover:bg-slate-800"
-                      title={item.archived ? 'Desarquivar' : 'Arquivar'}
-                      aria-label={item.archived ? `Desarquivar ${item.title}` : `Arquivar ${item.title}`}
-                    >
-                      <Archive className="h-4 w-4" />
-                    </button>
-                    <button
-                      type="button"
                       onClick={() => setDeleteTarget(item)}
                       className="rounded-lg p-1.5 text-slate-500 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/40"
-                      title="Excluir tarefa"
+                      title="Excluir"
                       aria-label={`Excluir ${item.title}`}
                     >
                       <Trash2 className="h-4 w-4" />
@@ -319,8 +294,8 @@ export function TasksPage() {
 
       <ConfirmDialog
         open={Boolean(deleteTarget)}
-        title="Confirmar exclusão"
-        message={`Deseja excluir "${deleteTarget?.title}"? Os registros já concluídos continuarão preservados na linha do tempo do Histórico.`}
+        title="Excluir tarefa"
+        message={`Deseja excluir "${deleteTarget?.title}"?`}
         onConfirm={handleConfirmDelete}
         onCancel={() => setDeleteTarget(null)}
         busy={saving}

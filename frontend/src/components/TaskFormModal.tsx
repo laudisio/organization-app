@@ -55,6 +55,7 @@ export function TaskFormModal({
 
   // Scope for editing recurring task
   const [editScope, setEditScope] = useState<RecurringEditScope>('this_occurrence');
+  const [showMoreOptions, setShowMoreOptions] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -73,6 +74,9 @@ export function TaskFormModal({
       setReminders(editingItem.reminders || []);
       const rec = editingItem.recurrence;
       setIsRecurring(Boolean(rec));
+      setShowMoreOptions(
+        Boolean(editingItem.description || rec || (editingItem.reminders && editingItem.reminders.length > 0)),
+      );
       if (rec) {
         setFrequency(rec.frequency);
         setDaysOfWeek(rec.daysOfWeek || [1, 3, 5]);
@@ -95,6 +99,7 @@ export function TaskFormModal({
       setStatus('pendente');
       setReminders([]);
       setIsRecurring(false);
+      setShowMoreOptions(false);
       setFrequency('daily');
       setDaysOfWeek([1, 3, 5]);
       setDayOfMonth(Number(todayStr.split('-')[2]) || 1);
@@ -247,233 +252,238 @@ export function TaskFormModal({
         </div>
 
         <div>
-          <label className="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300">
-            Descrição (opcional)
-          </label>
-          <textarea
-            value={description}
-            onChange={(e) => setDescription(e.target.value)}
-            rows={3}
-            placeholder="Detalhes, checklist ou observações..."
-            className="input-field"
-          />
-        </div>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            {!isRecurring && (
+              <div>
+                <label className="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300">
+                  Data (opcional)
+                </label>
+                <input
+                  type="date"
+                  value={dueDate}
+                  onChange={(e) => setDueDate(e.target.value)}
+                  className="input-field"
+                />
+              </div>
+            )}
 
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-          <div>
-            <label className="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300">
-              Prioridade
-            </label>
-            <select
-              value={priority}
-              onChange={(e) => setPriority(e.target.value as Priority)}
-              className="input-field"
-            >
-              <option value="baixa">Baixa</option>
-              <option value="media">Média</option>
-              <option value="alta">Alta</option>
-            </select>
-          </div>
-
-          <div>
-            <label className="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300">
-              Status
-            </label>
-            <select
-              value={status}
-              onChange={(e) => setStatus(e.target.value as TaskStatus)}
-              className="input-field"
-            >
-              <option value="pendente">Pendente</option>
-              <option value="em_andamento">Em andamento</option>
-              <option value="concluida">Concluída</option>
-              <option value="cancelada">Cancelada</option>
-            </select>
-          </div>
-
-          <div>
-            <label className="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300">
-              Horário (opcional)
-            </label>
-            <input
-              type="time"
-              value={dueTime}
-              onChange={(e) => setDueTime(e.target.value)}
-              className="input-field"
-            />
+            <div>
+              <label className="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300">
+                Horário (opcional)
+              </label>
+              <input
+                type="time"
+                value={dueTime}
+                onChange={(e) => setDueTime(e.target.value)}
+                className="input-field"
+              />
+            </div>
           </div>
         </div>
 
-        {!isRecurring && (
+        {/* Tags */}
+        {tags.length > 0 && (
           <div>
-            <label className="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300">
-              Data de vencimento / execução (opcional — sem prazo fica na lista até concluir)
+            <label className="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-300">
+              Etiquetas
             </label>
-            <input
-              type="date"
-              value={dueDate}
-              onChange={(e) => setDueDate(e.target.value)}
-              className="input-field sm:max-w-xs"
-            />
+            <div className="flex flex-wrap gap-2">
+              {tags.map((tag) => {
+                const selected = tagIds.includes(tag.id);
+                return (
+                  <button
+                    key={tag.id}
+                    type="button"
+                    onClick={() => toggleTag(tag.id)}
+                    className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition ${
+                      selected
+                        ? 'border-blue-600 bg-blue-600 text-white'
+                        : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200'
+                    }`}
+                  >
+                    <span
+                      className="h-2 w-2 rounded-full"
+                      style={{ backgroundColor: selected ? '#ffffff' : tag.color }}
+                    />
+                    {tag.name}
+                  </button>
+                );
+              })}
+            </div>
           </div>
         )}
 
-        {/* Tags */}
-        <div>
-          <label className="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-300">
-            Etiquetas
-          </label>
-          <div className="flex flex-wrap gap-2">
-            {tags.map((tag) => {
-              const selected = tagIds.includes(tag.id);
-              return (
-                <button
-                  key={tag.id}
-                  type="button"
-                  onClick={() => toggleTag(tag.id)}
-                  className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition ${
-                    selected
-                      ? 'border-blue-600 bg-blue-600 text-white'
-                      : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200'
-                  }`}
-                >
-                  <span
-                    className="h-2 w-2 rounded-full"
-                    style={{ backgroundColor: selected ? '#ffffff' : tag.color }}
-                  />
-                  {tag.name}
-                </button>
-              );
-            })}
-          </div>
-        </div>
+        <button
+          type="button"
+          onClick={() => setShowMoreOptions((prev) => !prev)}
+          className="text-xs font-semibold text-blue-600 hover:underline dark:text-blue-400"
+        >
+          {showMoreOptions
+            ? 'Ocultar opções avançadas'
+            : '+ Mais opções (descrição, recorrência e lembretes)'}
+        </button>
 
-        {/* Recurrence */}
-        {!(editingItem?.isRecurring && editScope === 'this_occurrence') && (
-          <div className="rounded-xl border border-slate-200 p-3.5 dark:border-slate-800">
-            <label className="flex cursor-pointer items-center gap-2 text-sm font-medium text-slate-800 dark:text-slate-200">
-              <input
-                type="checkbox"
-                checked={isRecurring}
-                onChange={(e) => setIsRecurring(e.target.checked)}
-                className="h-4 w-4 rounded border-slate-300 text-blue-600"
+        {showMoreOptions && (
+          <div className="space-y-4 rounded-xl border border-slate-200 p-3.5 dark:border-slate-800">
+            <div>
+              <label className="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300">
+                Descrição
+              </label>
+              <textarea
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                rows={2}
+                placeholder="Detalhes ou observações..."
+                className="input-field"
               />
-              Tarefa recorrente
-            </label>
+            </div>
 
-            {isRecurring && (
-              <div className="mt-3 space-y-3">
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                  <div>
-                    <label className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-400">
-                      Frequência
-                    </label>
-                    <select
-                      value={frequency}
-                      onChange={(e) => setFrequency(e.target.value as RecurrenceFrequency)}
-                      className="input-field"
-                    >
-                      <option value="daily">Diária</option>
-                      <option value="weekly">Semanal</option>
-                      <option value="monthly">Mensal</option>
-                    </select>
-                  </div>
+            {editingItem && (
+              <div>
+                <label className="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300">
+                  Status
+                </label>
+                <select
+                  value={status}
+                  onChange={(e) => setStatus(e.target.value as TaskStatus)}
+                  className="input-field"
+                >
+                  <option value="pendente">Pendente</option>
+                  <option value="em_andamento">Em andamento</option>
+                  <option value="concluida">Concluída</option>
+                  <option value="cancelada">Cancelada</option>
+                </select>
+              </div>
+            )}
 
-                  <div>
-                    <label className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-400">
-                      Data inicial *
-                    </label>
-                    <input
-                      type="date"
-                      value={recStartDate}
-                      onChange={(e) => setRecStartDate(e.target.value)}
-                      className="input-field"
-                      required
-                    />
-                  </div>
+            {/* Recurrence */}
+            {!(editingItem?.isRecurring && editScope === 'this_occurrence') && (
+              <div className="space-y-3">
+                <label className="flex cursor-pointer items-center gap-2 text-sm font-medium text-slate-800 dark:text-slate-200">
+                  <input
+                    type="checkbox"
+                    checked={isRecurring}
+                    onChange={(e) => setIsRecurring(e.target.checked)}
+                    className="h-4 w-4 rounded border-slate-300 text-blue-600"
+                  />
+                  Tarefa recorrente
+                </label>
 
-                  <div>
-                    <label className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-400">
-                      Data final (opcional)
-                    </label>
-                    <input
-                      type="date"
-                      value={recEndDate}
-                      onChange={(e) => setRecEndDate(e.target.value)}
-                      className="input-field"
-                    />
-                  </div>
-                </div>
-
-                {frequency === 'weekly' && (
-                  <div>
-                    <span className="mb-1.5 block text-xs font-medium text-slate-600 dark:text-slate-400">
-                      Dias da semana
-                    </span>
-                    <div className="flex flex-wrap gap-1.5">
-                      {WEEKDAY_SHORT_PT.map((label, idx) => {
-                        const active = daysOfWeek.includes(idx);
-                        return (
-                          <button
-                            key={label}
-                            type="button"
-                            onClick={() => toggleWeekday(idx)}
-                            className={`rounded-lg px-2.5 py-1 text-xs font-medium transition ${
-                              active
-                                ? 'bg-blue-600 text-white'
-                                : 'bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300'
-                            }`}
-                          >
-                            {label}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                )}
-
-                {frequency === 'monthly' && (
-                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    <div>
-                      <label className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-400">
-                        Dia do mês (1 a 31)
-                      </label>
-                      <input
-                        type="number"
-                        min={1}
-                        max={31}
-                        value={dayOfMonth}
-                        onChange={(e) => setDayOfMonth(Number(e.target.value))}
-                        className="input-field"
-                        required
-                      />
-                    </div>
-
-                    {dayOfMonth >= 29 && (
+                {isRecurring && (
+                  <div className="space-y-3">
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                       <div>
                         <label className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-400">
-                          Em meses sem o dia {dayOfMonth}
+                          Frequência
                         </label>
                         <select
-                          value={monthlyOverflow}
-                          onChange={(e) =>
-                            setMonthlyOverflow(e.target.value as MonthlyOverflowStrategy)
-                          }
+                          value={frequency}
+                          onChange={(e) => setFrequency(e.target.value as RecurrenceFrequency)}
                           className="input-field"
                         >
-                          <option value="last_valid_day">Usar último dia válido do mês</option>
-                          <option value="skip_month">Pular meses sem esse dia</option>
+                          <option value="daily">Diária</option>
+                          <option value="weekly">Semanal</option>
+                          <option value="monthly">Mensal</option>
                         </select>
+                      </div>
+
+                      <div>
+                        <label className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-400">
+                          Data inicial *
+                        </label>
+                        <input
+                          type="date"
+                          value={recStartDate}
+                          onChange={(e) => setRecStartDate(e.target.value)}
+                          className="input-field"
+                          required
+                        />
+                      </div>
+
+                      <div>
+                        <label className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-400">
+                          Data final (opcional)
+                        </label>
+                        <input
+                          type="date"
+                          value={recEndDate}
+                          onChange={(e) => setRecEndDate(e.target.value)}
+                          className="input-field"
+                        />
+                      </div>
+                    </div>
+
+                    {frequency === 'weekly' && (
+                      <div>
+                        <span className="mb-1.5 block text-xs font-medium text-slate-600 dark:text-slate-400">
+                          Dias da semana
+                        </span>
+                        <div className="flex flex-wrap gap-1.5">
+                          {WEEKDAY_SHORT_PT.map((label, idx) => {
+                            const active = daysOfWeek.includes(idx);
+                            return (
+                              <button
+                                key={label}
+                                type="button"
+                                onClick={() => toggleWeekday(idx)}
+                                className={`rounded-lg px-2.5 py-1 text-xs font-medium transition ${
+                                  active
+                                    ? 'bg-blue-600 text-white'
+                                    : 'bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300'
+                                }`}
+                              >
+                                {label}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
+
+                    {frequency === 'monthly' && (
+                      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                        <div>
+                          <label className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-400">
+                            Dia do mês (1 a 31)
+                          </label>
+                          <input
+                            type="number"
+                            min={1}
+                            max={31}
+                            value={dayOfMonth}
+                            onChange={(e) => setDayOfMonth(Number(e.target.value))}
+                            className="input-field"
+                            required
+                          />
+                        </div>
+
+                        {dayOfMonth >= 29 && (
+                          <div>
+                            <label className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-400">
+                              Em meses sem o dia {dayOfMonth}
+                            </label>
+                            <select
+                              value={monthlyOverflow}
+                              onChange={(e) =>
+                                setMonthlyOverflow(e.target.value as MonthlyOverflowStrategy)
+                              }
+                              className="input-field"
+                            >
+                              <option value="last_valid_day">Usar último dia válido do mês</option>
+                              <option value="skip_month">Pular meses sem esse dia</option>
+                            </select>
+                          </div>
+                        )}
                       </div>
                     )}
                   </div>
                 )}
               </div>
             )}
+
+            <ReminderPicker reminders={reminders} onChange={setReminders} />
           </div>
         )}
-
-        <ReminderPicker reminders={reminders} onChange={setReminders} />
 
         <div className="flex justify-end gap-3 border-t border-slate-200 pt-4 dark:border-slate-800">
           <button type="button" onClick={onClose} className="btn-secondary" disabled={saving}>

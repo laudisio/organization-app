@@ -35,6 +35,7 @@ export function GoalFormModal({
   const [status, setStatus] = useState<GoalStatus>('nao_iniciada');
   const [notes, setNotes] = useState('');
   const [reminders, setReminders] = useState<ReminderConfig[]>([]);
+  const [showMoreOptions, setShowMoreOptions] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -50,6 +51,9 @@ export function GoalFormModal({
       setStatus(editingGoal.status);
       setNotes(editingGoal.notes || '');
       setReminders(editingGoal.reminders || []);
+      setShowMoreOptions(
+        Boolean(editingGoal.description || editingGoal.notes || editingGoal.reminders?.length),
+      );
     } else {
       setTitle('');
       setDescription('');
@@ -60,6 +64,7 @@ export function GoalFormModal({
       setStatus('nao_iniciada');
       setNotes('');
       setReminders([]);
+      setShowMoreOptions(false);
     }
   }, [open, editingGoal, todayStr]);
 
@@ -150,32 +155,7 @@ export function GoalFormModal({
           />
         </div>
 
-        <div>
-          <label className="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300">
-            Descrição
-          </label>
-          <textarea
-            value={description}
-            onChange={(e) => setDescription(e.target.value)}
-            rows={2}
-            className="input-field"
-          />
-        </div>
-
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <div>
-            <label className="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300">
-              Data de início *
-            </label>
-            <input
-              type="date"
-              value={startDate}
-              onChange={(e) => setStartDate(e.target.value)}
-              className="input-field"
-              required
-            />
-          </div>
-
           <div>
             <label className="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300">
               Prazo final *
@@ -188,12 +168,10 @@ export function GoalFormModal({
               required
             />
           </div>
-        </div>
 
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div>
             <label className="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300">
-              Percentual de conclusão: {progress}%
+              Progresso: {progress}%
             </label>
             <input
               type="range"
@@ -201,69 +179,112 @@ export function GoalFormModal({
               max={100}
               value={progress}
               onChange={(e) => setProgress(Number(e.target.value))}
-              className="w-full accent-blue-600"
+              className="mt-2 w-full accent-blue-600"
             />
           </div>
+        </div>
 
+        {tags.length > 0 && (
           <div>
-            <label className="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300">
-              Status
+            <label className="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-300">
+              Etiquetas
             </label>
-            <select
-              value={status}
-              onChange={(e) => setStatus(e.target.value as GoalStatus)}
-              className="input-field"
-            >
-              <option value="nao_iniciada">Não iniciada</option>
-              <option value="em_andamento">Em andamento</option>
-              <option value="pausada">Pausada</option>
-              <option value="concluida">Concluída</option>
-            </select>
+            <div className="flex flex-wrap gap-2">
+              {tags.map((tag) => {
+                const selected = tagIds.includes(tag.id);
+                return (
+                  <button
+                    key={tag.id}
+                    type="button"
+                    onClick={() => toggleTag(tag.id)}
+                    className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition ${
+                      selected
+                        ? 'border-blue-600 bg-blue-600 text-white'
+                        : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200'
+                    }`}
+                  >
+                    <span
+                      className="h-2 w-2 rounded-full"
+                      style={{ backgroundColor: selected ? '#ffffff' : tag.color }}
+                    />
+                    {tag.name}
+                  </button>
+                );
+              })}
+            </div>
           </div>
-        </div>
+        )}
 
-        <div>
-          <label className="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300">
-            Observações sobre a evolução
-          </label>
-          <textarea
-            value={notes}
-            onChange={(e) => setNotes(e.target.value)}
-            rows={2}
-            className="input-field"
-          />
-        </div>
+        <button
+          type="button"
+          onClick={() => setShowMoreOptions((prev) => !prev)}
+          className="text-xs font-semibold text-blue-600 hover:underline dark:text-blue-400"
+        >
+          {showMoreOptions
+            ? 'Ocultar opções avançadas'
+            : '+ Mais opções (descrição, data de início e lembretes)'}
+        </button>
 
-        <div>
-          <label className="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-300">
-            Etiquetas
-          </label>
-          <div className="flex flex-wrap gap-2">
-            {tags.map((tag) => {
-              const selected = tagIds.includes(tag.id);
-              return (
-                <button
-                  key={tag.id}
-                  type="button"
-                  onClick={() => toggleTag(tag.id)}
-                  className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition ${
-                    selected
-                      ? 'border-blue-600 bg-blue-600 text-white'
-                      : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200'
-                  }`}
+        {showMoreOptions && (
+          <div className="space-y-4 rounded-xl border border-slate-200 p-3.5 dark:border-slate-800">
+            <div>
+              <label className="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300">
+                Descrição
+              </label>
+              <textarea
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                rows={2}
+                className="input-field"
+              />
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div>
+                <label className="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300">
+                  Data de início
+                </label>
+                <input
+                  type="date"
+                  value={startDate}
+                  onChange={(e) => setStartDate(e.target.value)}
+                  className="input-field"
+                  required
+                />
+              </div>
+
+              <div>
+                <label className="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300">
+                  Status
+                </label>
+                <select
+                  value={status}
+                  onChange={(e) => setStatus(e.target.value as GoalStatus)}
+                  className="input-field"
                 >
-                  <span
-                    className="h-2 w-2 rounded-full"
-                    style={{ backgroundColor: selected ? '#ffffff' : tag.color }}
-                  />
-                  {tag.name}
-                </button>
-              );
-            })}
-          </div>
-        </div>
+                  <option value="nao_iniciada">Não iniciada</option>
+                  <option value="em_andamento">Em andamento</option>
+                  <option value="pausada">Pausada</option>
+                  <option value="concluida">Concluída</option>
+                </select>
+              </div>
+            </div>
 
-        <ReminderPicker reminders={reminders} onChange={setReminders} />
+            <div>
+              <label className="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300">
+                Observações
+              </label>
+              <textarea
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+                rows={2}
+                className="input-field"
+              />
+            </div>
+
+            <ReminderPicker reminders={reminders} onChange={setReminders} />
+          </div>
+        )}
 
         <div className="flex justify-end gap-3 border-t border-slate-200 pt-4 dark:border-slate-800">
           <button type="button" onClick={onClose} className="btn-secondary" disabled={saving}>

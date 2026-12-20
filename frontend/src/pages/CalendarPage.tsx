@@ -254,29 +254,22 @@ export function CalendarPage() {
   return (
     <div className="space-y-5">
       {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
-            Calendário
-          </h2>
-          <p className="text-sm text-slate-500 dark:text-slate-400">
-            Compromissos de vários dias, prazos de metas e tarefas agendadas.
-          </p>
-        </div>
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
+          Calendário
+        </h2>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => {
-              setEditingEvent(null);
-              setEventModalOpen(true);
-            }}
-            className="btn-primary"
-          >
-            <Plus className="h-4 w-4" />
-            Novo evento
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={() => {
+            setEditingEvent(null);
+            setEventModalOpen(true);
+          }}
+          className="btn-primary"
+        >
+          <Plus className="h-4 w-4" />
+          Novo evento
+        </button>
       </div>
 
       {/* Controls */}
@@ -317,8 +310,6 @@ export function CalendarPage() {
           {(
             [
               ['month', 'Mês'],
-              ['week', 'Semana'],
-              ['day', 'Dia'],
               ['agenda', 'Agenda'],
             ] as Array<[CalendarView, string]>
           ).map(([id, label]) => (
@@ -336,22 +327,6 @@ export function CalendarPage() {
             </button>
           ))}
         </div>
-      </div>
-
-      {/* Legend */}
-      <div className="flex flex-wrap items-center gap-4 text-xs text-slate-600 dark:text-slate-400">
-        <span className="inline-flex items-center gap-1.5">
-          <span className="h-2.5 w-6 rounded-sm bg-blue-600" /> Evento / Período multi-dia
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <span className="h-2.5 w-2.5 rounded-full bg-slate-700 dark:bg-slate-300" /> Tarefas do dia
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <span className="h-2.5 w-2.5 rounded-full bg-red-600" /> Tarefa atrasada
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <Target className="h-3.5 w-3.5 text-violet-600" /> Prazo de meta
-        </span>
       </div>
 
       {/* Month & Week Grid Views */}
