@@ -76,6 +76,18 @@ export function GoalsPage() {
         <div className="flex w-full flex-nowrap items-center gap-1.5 sm:w-auto sm:gap-2">
           <button
             type="button"
+            onClick={() => {
+              setEditingGoal(null);
+              setFormOpen(true);
+            }}
+            className="btn-primary flex-1 justify-center whitespace-nowrap px-2.5 py-2 text-xs sm:flex-none sm:px-3.5 sm:text-sm"
+          >
+            <Plus className="h-3.5 w-3.5 shrink-0 sm:h-4 sm:w-4" />
+            Nova meta
+          </button>
+
+          <button
+            type="button"
             onClick={() => setViewMode('pending')}
             className={
               viewMode === 'pending'
@@ -97,18 +109,6 @@ export function GoalsPage() {
           >
             <CheckCircle2 className="h-3.5 w-3.5 shrink-0 sm:h-4 sm:w-4" />
             Concluídas ({completedGoals.length})
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              setEditingGoal(null);
-              setFormOpen(true);
-            }}
-            className="btn-primary flex-1 justify-center whitespace-nowrap px-2.5 py-2 text-xs sm:flex-none sm:px-3.5 sm:text-sm"
-          >
-            <Plus className="h-3.5 w-3.5 shrink-0 sm:h-4 sm:w-4" />
-            Nova meta
           </button>
         </div>
       </div>
