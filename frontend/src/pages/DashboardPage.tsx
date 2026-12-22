@@ -102,6 +102,15 @@ export function DashboardPage({
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <button
           type="button"
+          onClick={() => onNavigate('tarefas', { tasksView: 'pending' })}
+          className="card cursor-pointer p-4 text-left transition hover:border-blue-400 hover:shadow-md active:scale-[0.98] dark:hover:border-blue-600"
+        >
+          <span className="text-xs font-medium text-slate-500 dark:text-slate-400">Pendentes</span>
+          <p className="mt-1 text-2xl font-bold text-blue-600 dark:text-blue-400">{pendingCount}</p>
+        </button>
+
+        <button
+          type="button"
           onClick={() => onNavigate('tarefas', { tasksView: 'completed' })}
           className="card cursor-pointer p-4 text-left transition hover:border-emerald-400 hover:shadow-md active:scale-[0.98] dark:hover:border-emerald-600"
         >
@@ -109,15 +118,6 @@ export function DashboardPage({
           <p className="mt-1 text-2xl font-bold text-emerald-600 dark:text-emerald-400">
             {completedCount}
           </p>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => onNavigate('tarefas', { tasksView: 'pending' })}
-          className="card cursor-pointer p-4 text-left transition hover:border-blue-400 hover:shadow-md active:scale-[0.98] dark:hover:border-blue-600"
-        >
-          <span className="text-xs font-medium text-slate-500 dark:text-slate-400">Pendentes</span>
-          <p className="mt-1 text-2xl font-bold text-blue-600 dark:text-blue-400">{pendingCount}</p>
         </button>
 
         <button
