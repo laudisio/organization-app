@@ -1,6 +1,9 @@
 import {
   BootstrapPayload,
   CalendarEvent,
+  ContentItem,
+  ContentKind,
+  ContentStatus,
   Goal,
   OccurrenceStatus,
   Priority,
@@ -154,6 +157,26 @@ export const api = {
 
   deleteGoal: (id: string) =>
     request<void>(`/goals/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+
+  // Contents
+  createContent: (body: {
+    title: string;
+    kind?: ContentKind;
+    status?: ContentStatus;
+    platform?: string;
+    progressNote?: string;
+    notes?: string;
+  }) =>
+    request<ContentItem>('/contents', { method: 'POST', body: JSON.stringify(body) }),
+
+  updateContent: (id: string, body: Partial<ContentItem>) =>
+    request<ContentItem>(`/contents/${encodeURIComponent(id)}`, {
+      method: 'PUT',
+      body: JSON.stringify(body),
+    }),
+
+  deleteContent: (id: string) =>
+    request<void>(`/contents/${encodeURIComponent(id)}`, { method: 'DELETE' }),
 
   // Events
   createEvent: (body: {

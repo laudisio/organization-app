@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {
   CalendarEvent,
+  ContentItem,
   Goal,
   HistoryEntry,
   ReminderJob,
@@ -17,6 +18,7 @@ interface MemoryStoreShape {
   tasks: Record<string, Task>;
   occurrences: Record<string, TaskOccurrence>;
   goals: Record<string, Goal>;
+  contents: Record<string, ContentItem>;
   events: Record<string, CalendarEvent>;
   tags: Record<string, Tag>;
   history: HistoryEntry[];
@@ -29,6 +31,7 @@ function emptyStore(): MemoryStoreShape {
     tasks: {},
     occurrences: {},
     goals: {},
+    contents: {},
     events: {},
     tags: {},
     history: [],
@@ -128,6 +131,24 @@ export class MemoryRepository implements OrganizationRepository {
   }
   async deleteGoal(id: string): Promise<void> {
     delete this.store.goals[id];
+    this.flush();
+  }
+
+  // Contents
+  async listContents(): Promise<ContentItem[]> {
+    return Object.values(this.store.contents).map((c) => structuredClone(c));
+  }
+  async getContent(id: string): Promise<ContentItem | null> {
+    return this.store.contents[id] ? structuredClone(this.store.contents[id]) : null;
+  }
+  async putContent(item: ContentItem, expectedVersion?: number): Promise<ContentItem> {
+    this.checkVersion(this.store.contents[item.id], expectedVersion);
+    this.store.contents[item.id] = structuredClone(item);
+    this.flush();
+    return structuredClone(item);
+  }
+  async deleteContent(id: string): Promise<void> {
+    delete this.store.contents[id];
     this.flush();
   }
 

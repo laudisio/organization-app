@@ -2,6 +2,9 @@ import crypto from 'node:crypto';
 import {
   BootstrapPayload,
   CalendarEvent,
+  ContentItem,
+  ContentKind,
+  ContentStatus,
   DEFAULT_TAGS,
   DEFAULT_TIMEZONE,
   Goal,
@@ -89,6 +92,19 @@ export interface UpdateGoalProgressInput {
   version?: number;
 }
 
+export interface CreateContentInput {
+  title: string;
+  kind?: ContentKind;
+  status?: ContentStatus;
+  platform?: string;
+  progressNote?: string;
+  notes?: string;
+}
+
+export interface UpdateContentInput extends Partial<CreateContentInput> {
+  version?: number;
+}
+
 export interface CreateEventInput {
   title: string;
   description?: string;
@@ -161,13 +177,14 @@ export class OrganizationService {
 
   async getBootstrap(): Promise<BootstrapPayload> {
     const nowIso = new Date().toISOString();
-    const [preferences, tags, tasks, occurrences, goals, events, history, reminderJobs] =
+    const [preferences, tags, tasks, occurrences, goals, contents, events, history, reminderJobs] =
       await Promise.all([
         this.ensurePreferences(nowIso),
         this.ensureDefaultTags(nowIso),
         this.repo.listTasks(),
         this.repo.listOccurrences(),
         this.repo.listGoals(),
+        this.repo.listContents(),
         this.repo.listEvents(),
         this.repo.listHistory(),
         this.repo.listReminderJobs(),
@@ -177,6 +194,7 @@ export class OrganizationService {
       tasks,
       occurrences,
       goals,
+      contents,
       events,
       tags,
       history,
@@ -1073,6 +1091,94 @@ export class OrganizationService {
     const prefs = await this.ensurePreferences(now.toISOString());
     const res = await this.weeklyReportService.sendReport(prefs, { isTest: true, now });
     return { messageId: res.messageId };
+  }
+
+  // ==================== CONTENTS ====================
+
+  async createContent(input: CreateContentInput, now: Date = new Date()): Promise<ContentItem> {
+    const title = (input.title || '').trim();
+    if (!title) throw new HttpError(400, 'Informe o título do conteúdo.');
+
+    const kind: ContentKind =
+      input.kind === 'filme' || input.kind === 'serie' || input.kind === 'outro'
+        ? input.kind
+        : 'filme';
+    const status: ContentStatus =
+      input.status === 'pendente' || input.status === 'assistindo' || input.status === 'concluido'
+        ? input.status
+        : 'pendente';
+
+    const nowIso = now.toISOString();
+    const item: ContentItem = {
+      id: `cnt_${crypto.randomUUID()}`,
+      title,
+      kind,
+      status,
+      platform: input.platform?.trim() || undefined,
+      progressNote: input.progressNote?.trim() || undefined,
+      notes: input.notes?.trim() || undefined,
+      createdAt: nowIso,
+      updatedAt: nowIso,
+      completedAt: status === 'concluido' ? nowIso : null,
+      version: 1,
+    };
+
+    await this.repo.putContent(item);
+    return item;
+  }
+
+  async updateContent(
+    id: string,
+    input: UpdateContentInput,
+    now: Date = new Date(),
+  ): Promise<ContentItem> {
+    const existing = await this.repo.getContent(id);
+    if (!existing) throw new HttpError(404, 'Conteúdo não encontrado.');
+
+    const title = input.title !== undefined ? input.title.trim() : existing.title;
+    if (!title) throw new HttpError(400, 'O título do conteúdo não pode ficar vazio.');
+
+    const kind: ContentKind =
+      input.kind === 'filme' || input.kind === 'serie' || input.kind === 'outro'
+        ? input.kind
+        : existing.kind;
+    const status: ContentStatus =
+      input.status === 'pendente' || input.status === 'assistindo' || input.status === 'concluido'
+        ? input.status
+        : existing.status;
+
+    const nowIso = now.toISOString();
+    const completedAt =
+      status === 'concluido'
+        ? existing.status === 'concluido'
+          ? existing.completedAt ?? nowIso
+          : nowIso
+        : null;
+
+    const updated: ContentItem = {
+      ...existing,
+      title,
+      kind,
+      status,
+      platform: input.platform !== undefined ? input.platform.trim() || undefined : existing.platform,
+      progressNote:
+        input.progressNote !== undefined
+          ? input.progressNote.trim() || undefined
+          : existing.progressNote,
+      notes: input.notes !== undefined ? input.notes.trim() || undefined : existing.notes,
+      updatedAt: nowIso,
+      completedAt,
+      version: existing.version + 1,
+    };
+
+    await this.repo.putContent(updated, input.version);
+    return updated;
+  }
+
+  async deleteContent(id: string): Promise<void> {
+    const existing = await this.repo.getContent(id);
+    if (!existing) throw new HttpError(404, 'Conteúdo não encontrado.');
+    await this.repo.deleteContent(id);
   }
 
   // ==================== EXPORTS ====================

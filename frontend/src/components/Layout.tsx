@@ -2,6 +2,7 @@ import React from 'react';
 import {
   Calendar,
   CheckSquare,
+  Film,
   History,
   LayoutDashboard,
   LogOut,
@@ -20,20 +21,27 @@ import { useTheme } from '../context/ThemeContext';
 import { api } from '../services/api';
 
 export type NavSection =
-  | 'painel'
   | 'tarefas'
+  | 'painel'
   | 'metas'
+  | 'conteudo'
   | 'calendario'
   | 'historico'
   | 'configuracoes';
 
-const NAV_ITEMS: Array<{ id: NavSection; label: string; icon: React.ComponentType<{ className?: string }> }> = [
-  { id: 'painel', label: 'Painel', icon: LayoutDashboard },
+const NAV_ITEMS: Array<{
+  id: NavSection;
+  label: string;
+  mobileLabel?: string;
+  icon: React.ComponentType<{ className?: string }>;
+}> = [
   { id: 'tarefas', label: 'Tarefas', icon: CheckSquare },
+  { id: 'painel', label: 'Painel', icon: LayoutDashboard },
   { id: 'metas', label: 'Metas', icon: Target },
-  { id: 'calendario', label: 'Calendário', icon: Calendar },
+  { id: 'conteudo', label: 'Conteúdo', icon: Film },
+  { id: 'calendario', label: 'Calendário', mobileLabel: 'Agenda', icon: Calendar },
   { id: 'historico', label: 'Histórico', icon: History },
-  { id: 'configuracoes', label: 'Configurações', icon: Settings },
+  { id: 'configuracoes', label: 'Configurações', mobileLabel: 'Config.', icon: Settings },
 ];
 
 export function Layout({
@@ -247,7 +255,7 @@ export function Layout({
       {/* Mobile Bottom Navigation */}
       <nav
         aria-label="Navegação inferior"
-        className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-6 border-t border-slate-200 bg-white pb-[env(safe-area-inset-bottom)] dark:border-slate-800 dark:bg-slate-900 lg:hidden"
+        className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-7 border-t border-slate-200 bg-white pb-[env(safe-area-inset-bottom)] dark:border-slate-800 dark:bg-slate-900 lg:hidden"
       >
         {NAV_ITEMS.map((item) => {
           const Icon = item.icon;
@@ -258,14 +266,14 @@ export function Layout({
               type="button"
               onClick={() => onSelectSection(item.id)}
               aria-current={active ? 'page' : undefined}
-              className={`flex flex-col items-center justify-center gap-1.5 py-3 text-[11px] font-medium ${
+              className={`flex flex-col items-center justify-center gap-1 px-0.5 py-3 text-[10px] font-medium ${
                 active
                   ? 'text-blue-600 dark:text-blue-400'
                   : 'text-slate-500 dark:text-slate-400'
               }`}
             >
-              <Icon className="h-6 w-6" aria-hidden="true" />
-              <span className="truncate">{item.label}</span>
+              <Icon className="h-5 w-5" aria-hidden="true" />
+              <span className="max-w-full truncate">{item.mobileLabel ?? item.label}</span>
             </button>
           );
         })}

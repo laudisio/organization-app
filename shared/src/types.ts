@@ -6,6 +6,10 @@ export type OccurrenceStatus = 'pendente' | 'em_andamento' | 'concluida' | 'igno
 
 export type GoalStatus = 'nao_iniciada' | 'em_andamento' | 'concluida' | 'pausada';
 
+export type ContentKind = 'filme' | 'serie' | 'outro';
+
+export type ContentStatus = 'pendente' | 'assistindo' | 'concluido';
+
 export type RecurrenceFrequency = 'daily' | 'weekly' | 'monthly';
 
 export type MonthlyOverflowStrategy = 'last_valid_day' | 'skip_month';
@@ -147,6 +151,20 @@ export interface Goal {
   version: number;
 }
 
+export interface ContentItem {
+  id: string;
+  title: string;
+  kind: ContentKind;
+  status: ContentStatus;
+  platform?: string;
+  progressNote?: string;
+  notes?: string;
+  createdAt: string;
+  updatedAt: string;
+  completedAt?: string | null;
+  version: number;
+}
+
 export interface CalendarEvent {
   id: string;
   title: string;
@@ -258,6 +276,7 @@ export interface BootstrapPayload {
   tasks: Task[];
   occurrences: TaskOccurrence[];
   goals: Goal[];
+  contents?: ContentItem[];
   events: CalendarEvent[];
   tags: Tag[];
   history: HistoryEntry[];

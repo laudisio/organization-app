@@ -145,6 +145,25 @@ export function createApiHandler(deps?: {
         }
       }
 
+      // Contents (movies, series, etc.)
+      if (method === 'POST' && rawPath === '/contents') {
+        const created = await service.createContent(parseBody());
+        return { statusCode: 201, headers, body: JSON.stringify(created) };
+      }
+
+      const contentMatch = rawPath.match(/^\/contents\/([^/]+)$/);
+      if (contentMatch) {
+        const contentId = decodeURIComponent(contentMatch[1]);
+        if (method === 'PUT' || method === 'PATCH') {
+          const updated = await service.updateContent(contentId, parseBody());
+          return { statusCode: 200, headers, body: JSON.stringify(updated) };
+        }
+        if (method === 'DELETE') {
+          await service.deleteContent(contentId);
+          return { statusCode: 204, headers };
+        }
+      }
+
       // Events
       if (method === 'POST' && rawPath === '/events') {
         const created = await service.createEvent(parseBody());

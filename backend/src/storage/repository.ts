@@ -9,6 +9,7 @@ import {
 } from '@aws-sdk/lib-dynamodb';
 import {
   CalendarEvent,
+  ContentItem,
   Goal,
   HistoryEntry,
   ReminderJob,
@@ -38,6 +39,12 @@ export interface OrganizationRepository {
   getGoal(id: string): Promise<Goal | null>;
   putGoal(goal: Goal, expectedVersion?: number): Promise<Goal>;
   deleteGoal(id: string): Promise<void>;
+
+  // Contents (movies, series, etc.)
+  listContents(): Promise<ContentItem[]>;
+  getContent(id: string): Promise<ContentItem | null>;
+  putContent(item: ContentItem, expectedVersion?: number): Promise<ContentItem>;
+  deleteContent(id: string): Promise<void>;
 
   // Events
   listEvents(): Promise<CalendarEvent[]>;
@@ -241,6 +248,20 @@ export class DynamoRepository implements OrganizationRepository {
   }
   deleteGoal(id: string): Promise<void> {
     return this.deleteByKey('GOAL', id);
+  }
+
+  // Contents
+  listContents(): Promise<ContentItem[]> {
+    return this.queryByPk<ContentItem>('CONTENT');
+  }
+  getContent(id: string): Promise<ContentItem | null> {
+    return this.getByKey<ContentItem>('CONTENT', id);
+  }
+  putContent(item: ContentItem, expectedVersion?: number): Promise<ContentItem> {
+    return this.putVersioned('CONTENT', item.id, 'CONTENT', item, expectedVersion);
+  }
+  deleteContent(id: string): Promise<void> {
+    return this.deleteByKey('CONTENT', id);
   }
 
   // Events

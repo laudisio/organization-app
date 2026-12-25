@@ -5,6 +5,7 @@ import { AppDataProvider, useAppData } from './context/AppDataContext';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { ThemeProvider } from './context/ThemeContext';
 import { CalendarPage } from './pages/CalendarPage';
+import { ContentPage } from './pages/ContentPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { GoalsPage } from './pages/GoalsPage';
 import { HistoryPage } from './pages/HistoryPage';
@@ -14,12 +15,13 @@ import { TasksPage } from './pages/TasksPage';
 
 function getInitialSectionFromPath(): NavSection {
   const path = window.location.pathname.toLowerCase();
-  if (path.startsWith('/tarefas')) return 'tarefas';
+  if (path.startsWith('/painel')) return 'painel';
   if (path.startsWith('/metas')) return 'metas';
+  if (path.startsWith('/conteudo')) return 'conteudo';
   if (path.startsWith('/calendario')) return 'calendario';
   if (path.startsWith('/historico')) return 'historico';
   if (path.startsWith('/configuracoes')) return 'configuracoes';
-  return 'painel';
+  return 'tarefas';
 }
 
 function AuthenticatedApp() {
@@ -38,7 +40,7 @@ function AuthenticatedApp() {
       setTasksInitialView('pending');
     }
     setSection(next);
-    const nextPath = next === 'painel' ? '/' : `/${next}`;
+    const nextPath = next === 'tarefas' ? '/' : `/${next}`;
     if (window.location.pathname !== nextPath) {
       window.history.replaceState(null, '', nextPath);
     }
@@ -76,9 +78,10 @@ function AuthenticatedApp() {
       onSelectSection={handleSelectSection}
       onQuickAddTask={() => setQuickTaskOpen(true)}
     >
-      {section === 'painel' && <DashboardPage onNavigate={handleSelectSection} />}
       {section === 'tarefas' && <TasksPage initialViewMode={tasksInitialView} />}
+      {section === 'painel' && <DashboardPage onNavigate={handleSelectSection} />}
       {section === 'metas' && <GoalsPage />}
+      {section === 'conteudo' && <ContentPage />}
       {section === 'calendario' && <CalendarPage />}
       {section === 'historico' && <HistoryPage />}
       {section === 'configuracoes' && <SettingsPage />}
